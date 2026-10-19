@@ -10,7 +10,7 @@
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-7EAE8A?style=flat-square&logo=apple&logoColor=white)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F4A261?style=flat-square&logo=swift&logoColor=white)
 ![Local First](https://img.shields.io/badge/data-local%20only-8EC8CE?style=flat-square)
-![Developer Preview](https://img.shields.io/badge/status-developer%20preview-F4D98E?style=flat-square)
+![Release](https://img.shields.io/badge/release-0.1.1-7EAE8A?style=flat-square)
 
 </div>
 
@@ -77,9 +77,11 @@
 ## 安装
 
 > [!IMPORTANT]
-> 当前版本处于开发预览阶段，尚未使用 Developer ID 签名或 Apple 公证。建议先在自己的 Mac 上构建和体验。
+> 正式版下载：[GitHub Releases](https://github.com/Nu1sance/Eyes-Caller/releases/latest)。v0.1.1 提供 Developer ID 签名并经 Apple 公证的 Apple Silicon（arm64）ZIP / DMG，要求 macOS 13+。Intel 安装包尚未提供。
 
-### 方式一：构建普通 macOS App（推荐）
+下载 DMG 后，将眺眺拖入 Applications；也可以解压 ZIP 后安装。首次打开仍可能出现 macOS 的正常下载来源确认。下面的源码构建默认使用 ad-hoc 签名，与正式下载包不同。
+
+### 从源码构建 macOS App
 
 环境要求：
 
@@ -111,7 +113,7 @@ open ~/Applications/EyesCaller.app
 
 安装后可以在 Finder 的“应用程序”或 Spotlight 中搜索 **EyesCaller** / **眺眺**。
 
-### 方式二：快速开发运行
+### 快速开发运行
 
 ```bash
 swift run EyesCaller
@@ -210,7 +212,7 @@ UserNotifications 需要正式 `.app` 的 Bundle Identifier。请使用 `./Scrip
 <details>
 <summary><strong>为什么下载到另一台 Mac 后出现安全提示？</strong></summary>
 
-当前构建只有 ad-hoc 签名，尚未经过 Developer ID 签名和 Apple 公证。公开发布前需要完成正式签名、公证与 Gatekeeper 验证。
+源码默认构建只有 ad-hoc 签名。请下载 GitHub Releases 中已签名、公证的正式安装包；首次打开仍可能出现正常的下载来源确认。
 
 </details>
 
@@ -233,15 +235,13 @@ swift build -c release
 
 ## 当前状态
 
-这是一个可日常试用的 **Developer Preview**。目前尚未包含：
+正式分发流程见 [发布指南](Docs/Release.md)。目前尚未包含：
 
 - 登录时自动启动；
 - 自动更新；
-- Developer ID 正式签名与 Apple 公证；
-- 正式 DMG 安装包；
 - 账号、云同步和跨设备统计。
 
-如果你准备公开分发，请先完成签名与公证，不要把 `dist/EyesCaller.app` 当作已认证的正式发行包。
+默认的 `dist/EyesCaller.app` 仍是本地开发包；正式产物由 `Scripts/release-app.sh` 单独生成并验证。
 
 ---
 

@@ -409,6 +409,8 @@ Agent 可以：
 
 ## 11. 本地安装与公开发布的区别
 
+正式发布现通过 `Scripts/release-app.sh` 完成：使用 `CODE_SIGN_IDENTITY` 和钥匙串 `NOTARY_PROFILE`，构建、Developer ID 签名、Apple 公证、staple 并验证 ZIP / DMG。详见 `Docs/Release.md`。默认开发构建仍使用 ad-hoc 签名；不要覆盖正在运行的 App，使用独立 `APP_OUTPUT_PATH`。
+
 `Scripts/build-app.sh` 当前执行：
 
 - release 构建；
@@ -436,8 +438,6 @@ Agent 可以：
 
 - 登录时自动启动
 - 自动更新
-- Developer ID 正式签名与 Apple 公证
-- DMG 正式发布流程
 - Mac App Store
 - 账号和云同步
 - 跨设备统计

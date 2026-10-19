@@ -3,7 +3,12 @@ set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 CONFIGURATION="${1:-release}"
-APP_DIR="$ROOT_DIR/dist/EyesCaller.app"
+APP_DIR="${APP_OUTPUT_PATH:-$ROOT_DIR/dist/EyesCaller.app}"
+CODE_SIGN_IDENTITY="${CODE_SIGN_IDENTITY:--}"
+if [[ -e "$APP_DIR" ]] && pgrep -f "$APP_DIR/Contents/MacOS/EyesCaller" >/dev/null; then
+    echo "error: output app is running; choose a separate APP_OUTPUT_PATH" >&2
+    exit 1
+fi
 CONTENTS_DIR="$APP_DIR/Contents"
 MACOS_DIR="$CONTENTS_DIR/MacOS"
 RESOURCES_DIR="$CONTENTS_DIR/Resources"
@@ -21,9 +26,12 @@ mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 /usr/bin/ditto "$ROOT_DIR/Sources/EyesCaller/Resources/MenuBarIcon.png" "$RESOURCES_DIR/MenuBarIcon.png"
 chmod +x "$MACOS_DIR/EyesCaller"
 
-# Ad-hoc signing is sufficient for local development. Public distribution will
-# still require a Developer ID certificate and Apple notarization.
-/usr/bin/codesign --force --deep --sign - "$APP_DIR"
+if [[ "$CODE_SIGN_IDENTITY" == "-" ]]; then
+    /usr/bin/codesign --force --sign - "$APP_DIR"
+else
+    /usr/bin/codesign --force --sign "$CODE_SIGN_IDENTITY" --options runtime --timestamp "$APP_DIR"
+fi
+/usr/bin/codesign --verify --deep --strict "$APP_DIR"
 
 echo "Built local app: $APP_DIR"
 echo "Run it with: open '$APP_DIR'"
