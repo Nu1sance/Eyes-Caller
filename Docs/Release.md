@@ -18,7 +18,7 @@ NOTARY_PROFILE='existing-profile-name' \
 ./Scripts/release-app.sh
 ```
 
-脚本仅构建本机架构。v0.1.1 的分发架构为 arm64（Apple Silicon），最低 macOS 13；未声明 Intel 或所有系统版本上的实际验收通过。
+脚本仅构建本机架构。当前正式包的分发架构为 arm64（Apple Silicon），最低 macOS 13。
 
 产物位于 `dist/releases/<version>-<build>-<arch>/`。脚本拒绝覆盖现有目录，并执行：
 

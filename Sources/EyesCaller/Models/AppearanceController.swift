@@ -144,23 +144,12 @@ final class AppearanceController: ObservableObject {
         scheduleNextWake(after: now)
     }
 
-    func setDayStart(from date: Date) {
-        setScheduleMinutes(day: minutes(from: date), night: nil)
+    func setDayStart(minutes: Int) {
+        setScheduleMinutes(day: minutes, night: nil)
     }
 
-    func setNightStart(from date: Date) {
-        setScheduleMinutes(day: nil, night: minutes(from: date))
-    }
-
-    func dateForTimePicker(minutes: Int, referenceDate: Date = .now) -> Date {
-        let hour = normalized(minutes) / 60
-        let minute = normalized(minutes) % 60
-        return calendar.date(
-            bySettingHour: hour,
-            minute: minute,
-            second: 0,
-            of: referenceDate
-        ) ?? referenceDate
+    func setNightStart(minutes: Int) {
+        setScheduleMinutes(day: nil, night: minutes)
     }
 
     func scheduledMode(at date: Date) -> AppearanceMode {
@@ -232,7 +221,7 @@ final class AppearanceController: ObservableObject {
         var proposedDay = normalized(day ?? payload.dayStartMinutes)
         var proposedNight = normalized(night ?? payload.nightStartMinutes)
         if proposedDay == proposedNight {
-            // DatePickers can briefly collide while the user swaps a daytime
+            // Times can briefly coincide while the user swaps a daytime
             // and nighttime schedule. Keep the interval valid and predictable.
             if day != nil {
                 proposedNight = normalized(proposedDay + 12 * 60)
@@ -293,11 +282,6 @@ final class AppearanceController: ObservableObject {
                 }
             }
         }
-    }
-
-    private func minutes(from date: Date) -> Int {
-        let components = calendar.dateComponents([.hour, .minute], from: date)
-        return (components.hour ?? 0) * 60 + (components.minute ?? 0)
     }
 
     private func nextOccurrence(of minutes: Int, after date: Date) -> Date? {

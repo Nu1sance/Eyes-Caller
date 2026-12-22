@@ -10,7 +10,7 @@
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-7EAE8A?style=flat-square&logo=apple&logoColor=white)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F4A261?style=flat-square&logo=swift&logoColor=white)
 ![Local First](https://img.shields.io/badge/data-local%20only-8EC8CE?style=flat-square)
-![Release](https://img.shields.io/badge/release-0.1.1-7EAE8A?style=flat-square)
+![Release](https://img.shields.io/badge/release-0.1.2-7EAE8A?style=flat-square)
 
 </div>
 
@@ -51,7 +51,7 @@
 - **20 分钟专注计时**：完成远眺后开始下一轮；
 - **20 秒远眺引导**：环形倒计时结束后以明显变色提示完成；
 - **两种提醒方式**：仅系统通知，或系统通知 + 轻量弹窗；
-- **菜单栏常驻**：关闭主窗口后继续后台运行，Dock 图标自动隐藏；
+- **后台提醒**：关闭主窗口后继续计时，菜单栏图标可在设置中隐藏；
 - **昼夜模式**：支持手动切换，以及自定义时间自动切换；
 - **远眺花园**：太阳、月亮、云朵、星点、萤火与鼠标景深；
 - **远眺足迹**：最近 12 周热力格、今日次数、累计次数与陪伴天数；
@@ -77,9 +77,15 @@
 ## 安装
 
 > [!IMPORTANT]
-> 正式版下载：[GitHub Releases](https://github.com/Nu1sance/Eyes-Caller/releases/latest)。v0.1.1 提供 Developer ID 签名并经 Apple 公证的 Apple Silicon（arm64）ZIP / DMG，要求 macOS 13+。Intel 安装包尚未提供。
+> 正式版下载：[GitHub Releases](https://github.com/Nu1sance/Eyes-Caller/releases/latest)。v0.1.2 提供 Developer ID 签名并经 Apple 公证的 Apple Silicon（arm64）ZIP / DMG，要求 macOS 13+。Intel 安装包尚未提供。
 
 下载 DMG 后，将眺眺拖入 Applications；也可以解压 ZIP 后安装。首次打开仍可能出现 macOS 的正常下载来源确认。下面的源码构建默认使用 ad-hoc 签名，与正式下载包不同。
+
+### 升级并保留远眺历史
+
+先从菜单栏退出眺眺，或在主窗口按 ⌘Q。打开新版 DMG，把 `EyesCaller.app` 拖到旧版的安装目录，在访达选择“替换”，再打开新版。若过去一直从仓库的 `dist` 目录运行，可以把新版安装到 Applications，并退役旧的开发和发布副本。
+
+远眺历史和偏好保存在当前 macOS 用户的本地设置里。用同一个 macOS 账户替换 App 即可保留它们，无需导入。当前这一轮倒计时会在新版打开时重新开始。
 
 ### 从源码构建 macOS App
 
@@ -145,6 +151,8 @@ swift run EyesCaller
 - 选择 **立即远眺**：随时开始一次 20 秒远眺；
 - 选择 **退出眺眺**：真正结束程序。
 
+在设置中关闭 **在菜单栏显示图标** 后，眺眺会记住这个选择。若主窗口也已隐藏，可从访达或聚焦搜索再次打开眺眺，恢复原窗口并继续当前计时。要重新显示图标，只需打开同一个开关。
+
 ### 设置提醒
 
 设置面板提供：
@@ -160,7 +168,7 @@ swift run EyesCaller
 - 主界面顶部的太阳/月亮按钮可以立即切换；
 - 设置中可开启自动切换；
 - 默认 `08:00` 进入白天，`20:00` 进入夜晚；
-- 两个时间都可以自行修改；
+- 点击白天或夜晚开始时间的小时、分钟数字，分别选择新值；
 - 自动模式下手动切换会临时保持到下一个计划时间点；
 - 主窗口隐藏后，定时切换仍然有效。
 
@@ -184,14 +192,14 @@ swift run EyesCaller
 |---|---|
 | 远眺统计 | `com.eyescaller.statistics` UserDefaults suite |
 | 昼夜偏好 | `com.eyescaller.preferences` UserDefaults suite |
-| 提醒方式与声音 | 当前 App 的 UserDefaults |
+| 提醒方式、声音和菜单栏图标显示偏好 | 当前 App 的 UserDefaults |
 
 ## 常见问题
 
 <details>
 <summary><strong>按下红叉后，程序是不是退出了？</strong></summary>
 
-没有。红叉表示隐藏到菜单栏。只有菜单栏中的“退出眺眺”才会结束进程。
+没有。红叉会隐藏主窗口和 Dock 图标。即使关闭了菜单栏图标，计时和提醒也会继续。要结束进程，可在主窗口按 ⌘Q，或从菜单栏选择“退出眺眺”。
 
 </details>
 

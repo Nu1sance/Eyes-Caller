@@ -29,10 +29,11 @@ xcrun stapler validate "$APP"
 
 NAME="EyesCaller-$VERSION-$BUILD-$ARCH"
 /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$APP" "$OUTPUT/$NAME.zip"
-mkdir "$OUTPUT/dmg-root"
-/usr/bin/ditto "$APP" "$OUTPUT/dmg-root/EyesCaller.app"
-ln -s /Applications "$OUTPUT/dmg-root/Applications"
-/usr/bin/hdiutil create -volname '眺眺 Eyes Caller' -srcfolder "$OUTPUT/dmg-root" -ov -format UDZO "$OUTPUT/$NAME.dmg"
+DMG_ROOT="$(mktemp -d "${TMPDIR:-/tmp}/eyes-caller-dmg.XXXXXXXX")"
+trap 'rm -rf "$DMG_ROOT"' EXIT
+/usr/bin/ditto "$APP" "$DMG_ROOT/EyesCaller.app"
+ln -s /Applications "$DMG_ROOT/Applications"
+/usr/bin/hdiutil create -volname '眺眺 Eyes Caller' -srcfolder "$DMG_ROOT" -ov -format UDZO "$OUTPUT/$NAME.dmg"
 /usr/bin/codesign --sign "$CODE_SIGN_IDENTITY" --timestamp "$OUTPUT/$NAME.dmg"
 xcrun notarytool submit "$OUTPUT/$NAME.dmg" --keychain-profile "$NOTARY_PROFILE" --wait --output-format json > "$OUTPUT/dmg-submission.json"
 /usr/bin/plutil -extract status raw -o - "$OUTPUT/dmg-submission.json" | /usr/bin/grep -qx Accepted

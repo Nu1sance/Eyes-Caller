@@ -30,6 +30,7 @@ enum ReminderStyle: String, CaseIterable, Identifiable, Sendable {
 
 struct SettingsView: View {
     @ObservedObject var appearance: AppearanceController
+    @Binding var showMenuBarIcon: Bool
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @AppStorage("reminderStyle") private var reminderStyle = ReminderStyle.notificationAndPopup.rawValue
@@ -59,7 +60,7 @@ struct SettingsView: View {
                 .accessibilityLabel("关闭设置")
             }
 
-            VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 10) {
                 Text("提醒出现时")
                     .font(.system(size: 12, weight: .bold, design: .rounded))
                     .foregroundStyle(GardenTheme.mutedInk)
@@ -77,41 +78,34 @@ struct SettingsView: View {
                     }
                 }
             }
-            .padding(20)
+            .padding(16)
             .gardenCard()
-            .padding(.top, 24)
+            .padding(.top, 16)
 
             appearanceSection
-                .padding(20)
+                .padding(16)
                 .gardenCard()
                 .padding(.top, 14)
 
-            HStack(spacing: 15) {
-                Image(systemName: "music.note")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(GardenTheme.fern)
-                    .frame(width: 38, height: 38)
-                    .background(Circle().fill(GardenTheme.mint))
+            VStack(spacing: 12) {
+                SettingsToggleRow(
+                    symbol: "menubar.rectangle",
+                    title: "在菜单栏显示图标",
+                    detail: "隐藏后，可从访达或聚焦搜索重新打开眺眺",
+                    isOn: $showMenuBarIcon
+                )
 
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("完成提示音")
-                        .font(.system(size: 14, weight: .semibold, design: .rounded))
-                        .foregroundStyle(GardenTheme.ink)
-                    Text("20 秒结束时播放一声轻柔提示")
-                        .font(.system(size: 12, design: .rounded))
-                        .foregroundStyle(GardenTheme.mutedInk)
-                }
+                Divider()
+                    .overlay(GardenTheme.subtleBorder)
 
-                Spacer()
-
-                Toggle("完成提示音", isOn: $playGentleSound)
-                    .labelsHidden()
-                    .toggleStyle(.switch)
-                    .tint(GardenTheme.fern)
-                    .accessibilityLabel("完成提示音")
-                    .accessibilityHint("远眺 20 秒完成时播放轻柔提示")
+                SettingsToggleRow(
+                    symbol: "music.note",
+                    title: "完成提示音",
+                    detail: "20 秒结束时播放一声轻柔提示",
+                    isOn: $playGentleSound
+                )
             }
-            .padding(18)
+            .padding(16)
             .gardenCard()
             .padding(.top, 14)
 
@@ -126,15 +120,15 @@ struct SettingsView: View {
                     .padding(.horizontal, 24)
                 MetricItem(value: "约 6 米", label: "距离")
             }
-            .padding(.top, 24)
+            .padding(.top, 16)
 
-            Spacer()
+            Spacer(minLength: 12)
 
             Text("系统通知不可用时，会自动使用小弹窗确保提醒不被错过。")
                 .font(.system(size: 11, weight: .medium, design: .rounded))
                 .foregroundStyle(GardenTheme.mutedInk)
         }
-        .padding(28)
+        .padding(24)
         .frame(width: 560, height: 710)
         .preferredColorScheme(appearance.mode.colorScheme)
         .background(GardenTheme.background(for: .focus))
@@ -142,63 +136,38 @@ struct SettingsView: View {
     }
 
     private var appearanceSection: some View {
-        VStack(alignment: .leading, spacing: 15) {
-            HStack(spacing: 12) {
-                Image(systemName: appearance.mode == .day ? "sun.max.fill" : "moon.stars.fill")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(GardenTheme.fern)
-                    .frame(width: 40, height: 40)
-                    .background(Circle().fill(GardenTheme.mint))
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("定时切换昼夜")
-                        .font(.system(size: 14, weight: .semibold, design: .rounded))
-                        .foregroundStyle(GardenTheme.ink)
-                    Text("到时间后自动使用更舒适的屏幕配色")
-                        .font(.system(size: 12, design: .rounded))
-                        .foregroundStyle(GardenTheme.mutedInk)
-                }
-
-                Spacer()
-
-                Toggle(
-                    "定时切换昼夜",
-                    isOn: Binding(
-                        get: { appearance.automaticEnabled },
-                        set: { appearance.setAutomaticEnabled($0) }
-                    )
+        VStack(alignment: .leading, spacing: 12) {
+            SettingsToggleRow(
+                symbol: appearance.mode == .day ? "sun.max.fill" : "moon.stars.fill",
+                title: "定时切换昼夜",
+                detail: "到时间后自动使用更舒适的屏幕配色",
+                isOn: Binding(
+                    get: { appearance.automaticEnabled },
+                    set: { appearance.setAutomaticEnabled($0) }
                 )
-                .labelsHidden()
-                .toggleStyle(.switch)
-                .tint(GardenTheme.fern)
-            }
+            )
 
             if appearance.automaticEnabled {
                 Divider()
                     .overlay(GardenTheme.subtleBorder)
 
                 HStack(spacing: 18) {
-                    DatePicker(
-                        "白天开始",
-                        selection: Binding(
-                            get: { appearance.dateForTimePicker(minutes: appearance.dayStartMinutes) },
-                            set: { appearance.setDayStart(from: $0) }
-                        ),
-                        displayedComponents: .hourAndMinute
+                    ScheduleTimePicker(
+                        title: "白天开始",
+                        minutes: appearance.dayStartMinutes,
+                        onChange: appearance.setDayStart(minutes:)
                     )
 
-                    DatePicker(
-                        "夜晚开始",
-                        selection: Binding(
-                            get: { appearance.dateForTimePicker(minutes: appearance.nightStartMinutes) },
-                            set: { appearance.setNightStart(from: $0) }
-                        ),
-                        displayedComponents: .hourAndMinute
+                    Spacer()
+
+                    ScheduleTimePicker(
+                        title: "夜晚开始",
+                        minutes: appearance.nightStartMinutes,
+                        onChange: appearance.setNightStart(minutes:)
                     )
                 }
                 .font(.system(size: 12, weight: .semibold, design: .rounded))
                 .foregroundStyle(GardenTheme.ink)
-                .datePickerStyle(.compact)
 
                 HStack(spacing: 7) {
                     Image(systemName: appearance.isTemporarilyOverridden ? "clock.arrow.circlepath" : "sparkles")
@@ -222,7 +191,7 @@ struct SettingsView: View {
     }
 
     private func timeString(_ minutes: Int) -> String {
-        timeString(appearance.dateForTimePicker(minutes: minutes))
+        String(format: "%02d:%02d", minutes / 60, minutes % 60)
     }
 
     private func timeString(_ date: Date) -> String {
@@ -230,6 +199,93 @@ struct SettingsView: View {
         formatter.locale = Locale(identifier: "zh_CN")
         formatter.dateFormat = "HH:mm"
         return formatter.string(from: date)
+    }
+}
+
+private struct SettingsToggleRow: View {
+    let symbol: String
+    let title: String
+    let detail: String
+    @Binding var isOn: Bool
+
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(systemName: symbol)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundStyle(GardenTheme.fern)
+                .frame(width: 38, height: 38)
+                .background(Circle().fill(GardenTheme.mint))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.system(size: 14, weight: .semibold, design: .rounded))
+                    .foregroundStyle(GardenTheme.ink)
+                Text(detail)
+                    .font(.system(size: 12, design: .rounded))
+                    .foregroundStyle(GardenTheme.mutedInk)
+            }
+
+            Spacer()
+
+            Toggle(title, isOn: $isOn)
+                .labelsHidden()
+                .toggleStyle(.switch)
+                .tint(GardenTheme.fern)
+                .accessibilityHint(Text(detail))
+        }
+    }
+}
+
+private struct ScheduleTimePicker: View {
+    let title: String
+    let minutes: Int
+    let onChange: @MainActor (Int) -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Text(title)
+            HStack(spacing: 0) {
+                numberMenu("小时", value: minutes / 60, range: 0..<24) { hour in
+                    onChange(hour * 60 + minutes % 60)
+                }
+                Text(":")
+                numberMenu("分钟", value: minutes % 60, range: 0..<60) { minute in
+                    onChange(minutes / 60 * 60 + minute)
+                }
+            }
+            .foregroundStyle(GardenTheme.timeFieldText)
+            .background(GardenTheme.timeFieldBackground, in: RoundedRectangle(cornerRadius: 8))
+        }
+    }
+
+    private func numberMenu(
+        _ unit: String,
+        value: Int,
+        range: Range<Int>,
+        select: @escaping @MainActor (Int) -> Void
+    ) -> some View {
+        Menu {
+            Picker(unit, selection: Binding(get: { value }, set: { select($0) })) {
+                ForEach(range, id: \.self) { number in
+                    Text(String(format: "%02d", number)).tag(number)
+                }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 4) {
+                Text(String(format: "%02d", value))
+                    .monospacedDigit()
+                Image(systemName: "chevron.down")
+                    .font(.system(size: 8, weight: .bold))
+            }
+            .frame(width: 46, height: 30)
+            .contentShape(Rectangle())
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .accessibilityLabel("\(title)的\(unit)")
+        .accessibilityValue("\(value)")
     }
 }
 
@@ -264,7 +320,8 @@ private struct ReminderChoiceRow: View {
                     .font(.system(size: 19))
                     .foregroundStyle(isSelected ? GardenTheme.fern : GardenTheme.leaf.opacity(0.45))
             }
-            .padding(14)
+            .padding(.horizontal, 14)
+            .padding(.vertical, 10)
             .background(
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .fill(isSelected ? GardenTheme.mint.opacity(0.72) : GardenTheme.surface)

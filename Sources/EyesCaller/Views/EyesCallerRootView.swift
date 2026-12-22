@@ -6,6 +6,7 @@ struct EyesCallerRootView: View {
     @ObservedObject var model: RestSessionModel
     @ObservedObject var statistics: EyeCareStatisticsStore
     @ObservedObject var appearance: AppearanceController
+    @Binding var showMenuBarIcon: Bool
     @State private var activeSheet: RootSheet?
     @AppStorage("playGentleSound") private var playGentleSound = true
     @AppStorage("reminderStyle") private var reminderStyle = ReminderStyle.notificationAndPopup.rawValue
@@ -68,7 +69,7 @@ struct EyesCallerRootView: View {
             case .statistics:
                 StatisticsView(statistics: statistics, appearance: appearance)
             case .settings:
-                SettingsView(appearance: appearance)
+                SettingsView(appearance: appearance, showMenuBarIcon: $showMenuBarIcon)
             }
         }
         .background(WindowAccessor(appearance: appearance.mode))

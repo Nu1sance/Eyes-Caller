@@ -39,6 +39,8 @@ enum GardenTheme {
         darkAlpha: 0.14
     )
     static let buttonText = Color.adaptive(light: 0xFFFFFF, dark: 0x10251E)
+    static let timeFieldBackground = Color(hex: 0xFFFFFF)
+    static let timeFieldText = Color(hex: 0x29483B)
     static let progressTrack = Color.adaptive(
         light: 0xFFFFFF,
         dark: 0x87AA9E,

@@ -14,6 +14,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         false
     }
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        // A floating reminder may be visible even when the main window is hidden.
+        guard let window = ApplicationVisibility.mainWindow,
+              !window.isVisible || window.isMiniaturized else { return true }
+        ApplicationVisibility.showMainWindow()
+        return false
+    }
 }
 
 @main
@@ -22,6 +30,7 @@ struct EyesCallerApp: App {
     @StateObject private var model: RestSessionModel
     @StateObject private var statistics: EyeCareStatisticsStore
     @StateObject private var appearance: AppearanceController
+    @AppStorage("showMenuBarIcon") private var showMenuBarIcon = true
 
     init() {
         let statistics = EyeCareStatisticsStore()
@@ -38,14 +47,15 @@ struct EyesCallerApp: App {
             EyesCallerRootView(
                 model: model,
                 statistics: statistics,
-                appearance: appearance
+                appearance: appearance,
+                showMenuBarIcon: $showMenuBarIcon
             )
         }
         .windowStyle(.hiddenTitleBar)
         .windowResizability(.contentSize)
         .defaultSize(width: 800, height: 590)
 
-        MenuBarExtra {
+        MenuBarExtra(isInserted: $showMenuBarIcon) {
             MenuBarContentView(model: model, appearance: appearance)
                 .equatable()
                 .preferredColorScheme(appearance.mode.colorScheme)
