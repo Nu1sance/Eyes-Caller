@@ -16,7 +16,8 @@ let package = Package(
             path: "Sources/EyesCaller",
             resources: [
                 .copy("Resources/AppIcon.icns"),
-                .copy("Resources/MenuBarIcon.png")
+                .copy("Resources/MenuBarIcon.png"),
+                .copy("Resources/WindowGarden")
             ]
         )
     ]

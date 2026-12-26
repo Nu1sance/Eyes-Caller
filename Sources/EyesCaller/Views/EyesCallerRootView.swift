@@ -8,45 +8,40 @@ struct EyesCallerRootView: View {
     @ObservedObject var appearance: AppearanceController
     @Binding var showMenuBarIcon: Bool
     @State private var activeSheet: RootSheet?
+    @State private var windowIsVisible = true
     @AppStorage("playGentleSound") private var playGentleSound = true
     @AppStorage("reminderStyle") private var reminderStyle = ReminderStyle.notificationAndPopup.rawValue
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
-            GardenTheme.background(for: model.phase)
+            RoomBackground(phase: model.phase)
                 .ignoresSafeArea()
-
-            ambientShapes
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
 
             VStack(spacing: 0) {
-                topBar
+                HomeHeader(phase: model.phase, appearance: appearance, activeSheet: $activeSheet)
 
-                HStack(spacing: 38) {
+                HStack(spacing: 10) {
                     SessionContentView(model: model)
-                        .frame(width: 326)
+                        .frame(width: 284, height: 414)
 
-                    HorizonGardenView(
-                        phase: model.phase,
-                        progress: model.phase == .completed ? 1 : model.restProgress,
-                        appearance: appearance.mode
-                    )
-                    .frame(width: 354, height: 420)
+                    HorizonGardenView(phase: model.phase, daylight: appearance.daylight,
+                                      restProgress: model.restProgress, windowIsVisible: windowIsVisible)
                 }
-                .padding(.horizontal, 40)
-                .padding(.top, 22)
-                .padding(.bottom, 36)
+                .padding(.leading, 40)
+                .padding(.trailing, 28)
+                .padding(.bottom, 28)
             }
         }
         .frame(width: 800, height: 590)
-        .preferredColorScheme(appearance.mode.colorScheme)
+        .modifier(RoomLighting(daylight: appearance.daylight, windowIsVisible: windowIsVisible))
+        .background(WindowOcclusionReader(isVisible: $windowIsVisible))
+        .environment(\.colorScheme, appearance.mode.colorScheme)
         .animation(
             reduceMotion ? nil : .easeInOut(duration: 0.8),
             value: model.phase
-        )
-        .animation(
-            reduceMotion ? nil : .easeInOut(duration: 1.05),
-            value: appearance.mode
         )
         .onChange(of: model.phase) { phase in
             if phase == .ready {
@@ -72,7 +67,7 @@ struct EyesCallerRootView: View {
                 SettingsView(appearance: appearance, showMenuBarIcon: $showMenuBarIcon)
             }
         }
-        .background(WindowAccessor(appearance: appearance.mode))
+        .background(WindowAccessor(daylight: appearance.daylight))
     }
 
     private func presentReminder() {
@@ -105,32 +100,73 @@ struct EyesCallerRootView: View {
             }
         )
     }
+}
 
-    private var topBar: some View {
+// The sky and the room share one display-paced timeline during twilight.
+// The controller publishes only the transition, never individual frames.
+private struct RoomLighting: ViewModifier {
+    let daylight: DaylightTransition
+    let windowIsVisible: Bool
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var animating = false
+
+    func body(content: Content) -> some View {
+        let paused = reduceMotion || !windowIsVisible
+        TimelineView(.animation(paused: paused || !animating)) { _ in
+            let night = paused ? daylight.mode.nightFraction
+                : daylight.value(at: ProcessInfo.processInfo.systemUptime)
+            content.environment(\.gardenPalette, GardenTheme.Palette(night: night))
+        }
+        .task(id: daylight) {
+            let remaining = daylight.end - ProcessInfo.processInfo.systemUptime
+            guard remaining > 0, !reduceMotion else {
+                animating = false
+                return
+            }
+            animating = true
+            try? await Task.sleep(for: .seconds(remaining))
+            guard !Task.isCancelled else { return }
+            animating = false
+        }
+    }
+}
+
+private struct HomeHeader: View {
+    let phase: SessionPhase
+    @ObservedObject var appearance: AppearanceController
+    @Binding var activeSheet: RootSheet?
+    @Environment(\.gardenPalette) private var palette
+
+    var body: some View {
         HStack(spacing: 11) {
             BrandMark()
+                .scaleEffect(1.15)
+                .frame(width: 40, height: 40)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text("眺眺")
-                    .font(.system(size: 15, weight: .bold, design: .rounded))
-                    .foregroundStyle(GardenTheme.ink)
+                    .font(.system(size: 20, weight: .bold, design: .rounded))
+                    .foregroundStyle(palette.ink)
                 Text("Eyes Caller")
                     .font(.system(size: 9, weight: .bold, design: .rounded))
-                    .foregroundStyle(GardenTheme.mutedInk)
+                    .foregroundStyle(palette.mutedInk)
                     .tracking(1.2)
             }
 
             Spacer()
 
-            StatusPill(phase: model.phase)
+            StatusPill(phase: phase)
 
             Button {
                 appearance.toggleManual()
             } label: {
-                Image(systemName: appearance.mode == .day ? "moon.stars.fill" : "sun.max.fill")
-                    .font(.system(size: 13, weight: .semibold))
-                    .id(appearance.mode)
-                    .transition(.scale.combined(with: .opacity))
+                let night = palette.night ?? appearance.mode.nightFraction
+                let moon = min(1, max(0, (night - 0.36) / 0.28))
+                ZStack {
+                    Image(systemName: "sun.max").opacity(1 - moon)
+                    Image(systemName: "moon").opacity(moon)
+                }
+                .font(.system(size: 16, weight: .semibold))
             }
             .buttonStyle(IconButtonStyle())
             .accessibilityLabel(appearance.mode == .day ? "切换到夜晚模式" : "切换到白天模式")
@@ -139,8 +175,8 @@ struct EyesCallerRootView: View {
             Button {
                 activeSheet = .statistics
             } label: {
-                Image(systemName: "square.grid.3x3.fill")
-                    .font(.system(size: 12, weight: .semibold))
+                Image(systemName: "circle.grid.3x3.fill")
+                    .font(.system(size: 14, weight: .semibold))
             }
             .buttonStyle(IconButtonStyle())
             .accessibilityLabel("查看远眺足迹")
@@ -156,27 +192,23 @@ struct EyesCallerRootView: View {
             .accessibilityLabel("打开提醒设置")
             .help("提醒设置")
         }
-        .padding(.horizontal, 30)
+        .padding(.horizontal, 38)
         .padding(.top, 20)
         .padding(.bottom, 12)
     }
+}
 
-    private var ambientShapes: some View {
-        GeometryReader { proxy in
-            Circle()
-                .fill(GardenTheme.ambientGlow)
-                .frame(width: 290, height: 290)
-                .blur(radius: 2)
-                .offset(x: -100, y: proxy.size.height - 180)
+private struct RoomBackground: View {
+    let phase: SessionPhase
+    @Environment(\.gardenPalette) private var palette
 
-            Circle()
-                .fill(GardenTheme.sunlight.opacity(model.phase == .completed ? 0.18 : 0.07))
-                .frame(width: 240, height: 240)
-                .blur(radius: 8)
-                .offset(x: proxy.size.width - 130, y: -120)
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [palette.wall, palette.wallShade],
+                           startPoint: .topLeading, endPoint: .bottomTrailing)
+            palette.background(for: phase)
+                .opacity(phase == .completed ? 1 : phase == .resting ? 0.65 : 0)
         }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
     }
 }
 
@@ -188,23 +220,22 @@ private enum RootSheet: String, Identifiable {
 }
 
 private struct WindowAccessor: NSViewRepresentable {
-    let appearance: AppearanceMode
+    let daylight: DaylightTransition
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
     }
 
     func makeNSView(context: Context) -> NSView {
-        let view = NSView()
-        DispatchQueue.main.async {
-            configure(view.window, coordinator: context.coordinator)
-        }
-        return view
+        NSView()
     }
 
     func updateNSView(_ nsView: NSView, context: Context) {
-        DispatchQueue.main.async {
-            configure(nsView.window, coordinator: context.coordinator)
+        let coordinator = context.coordinator
+        coordinator.requestedDaylight = daylight
+        DispatchQueue.main.async { [weak nsView] in
+            guard coordinator.requestedDaylight == daylight else { return }
+            configure(nsView?.window, coordinator: coordinator)
         }
     }
 
@@ -217,8 +248,8 @@ private struct WindowAccessor: NSViewRepresentable {
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
         window.backgroundColor = .clear
-        coordinator.applyAppearance(appearance, to: window)
         coordinator.window = window
+        coordinator.applyAppearance(daylight, to: window)
         if let closeButton = window.standardWindowButton(.closeButton) {
             closeButton.target = coordinator
             closeButton.action = #selector(Coordinator.hideMainWindow)
@@ -228,7 +259,8 @@ private struct WindowAccessor: NSViewRepresentable {
     @MainActor
     final class Coordinator: NSObject {
         weak var window: NSWindow?
-        private var appliedMode: AppearanceMode?
+        var requestedDaylight: DaylightTransition?
+        private var appliedDaylight: DaylightTransition?
         private weak var transitionOverlay: NSImageView?
         private nonisolated(unsafe) var appearanceObserver: NSObjectProtocol?
         private nonisolated(unsafe) var displayOptionsObserver: NSObjectProtocol?
@@ -250,8 +282,11 @@ private struct WindowAccessor: NSViewRepresentable {
                 queue: .main
             ) { [weak self] _ in
                 MainActor.assumeIsolated {
-                    guard let self, let window = self.window, let mode = self.appliedMode else { return }
-                    self.applyAppearance(mode, to: window)
+                    guard let self, let window = self.window, let current = self.appliedDaylight else { return }
+                    if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                        self.transitionOverlay?.removeFromSuperview()
+                    }
+                    self.applyAppearance(current, to: window)
                 }
             }
         }
@@ -265,31 +300,32 @@ private struct WindowAccessor: NSViewRepresentable {
             }
         }
 
-        func applyAppearance(_ mode: AppearanceMode, to window: NSWindow) {
-            let resolvedAppearance = GardenAppearance.resolved(for: mode)
-            let modeChanged = appliedMode != mode
+        func applyAppearance(_ daylight: DaylightTransition, to window: NSWindow) {
+            let resolvedAppearance = GardenAppearance.resolved(for: daylight.mode)
+            let transitionChanged = appliedDaylight != daylight
             let appearanceVariantChanged = window.appearance?.name != resolvedAppearance?.name
-            guard modeChanged || appearanceVariantChanged else {
-                transitionOverlay?.removeFromSuperview()
-                return
-            }
-            window.appearance = resolvedAppearance
-            NSApp.appearance = resolvedAppearance
-            appliedMode = mode
+            // An unrelated timer update may arrive while a fade is in progress.
+            guard transitionChanged || appearanceVariantChanged else { return }
+            appliedDaylight = daylight
+            if appearanceVariantChanged { window.appearance = resolvedAppearance }
+            if NSApp.appearance?.name != resolvedAppearance?.name { NSApp.appearance = resolvedAppearance }
 
-            guard modeChanged,
-                  !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
-                  let overlay = transitionOverlay else {
-                transitionOverlay?.removeFromSuperview()
-                return
-            }
+            guard transitionChanged, let overlay = transitionOverlay else { return }
 
             // Keep the old frame fully opaque until SwiftUI has committed the
             // first frame of the new theme underneath it. Starting the fade on
             // the next main-loop turn prevents a one-frame color flash.
-            DispatchQueue.main.async {
+            DispatchQueue.main.async { [weak self, weak overlay] in
+                guard let self, let overlay, self.transitionOverlay === overlay,
+                      self.appliedDaylight == daylight else { return }
+                guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+                    overlay.removeFromSuperview()
+                    return
+                }
                 NSAnimationContext.runAnimationGroup { context in
-                    context.duration = 1.05
+                    // Protect the NSAppearance swap, then reveal the live color
+                    // transition before the sun or moon moves appreciably.
+                    context.duration = 0.12
                     context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
                     overlay.animator().alphaValue = 0
                 } completionHandler: {
@@ -301,16 +337,24 @@ private struct WindowAccessor: NSViewRepresentable {
         }
 
         private func captureBeforeAppearanceChange() {
-            transitionOverlay?.removeFromSuperview()
+            // Keep the visible fraction of an interrupted fade in the capture,
+            // so a rapid reversal doesn't briefly expose the old target.
+            let previousOverlay = transitionOverlay
+            defer { previousOverlay?.removeFromSuperview() }
             guard !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion,
                   let window,
                   window.isVisible,
-                  let contentView = window.contentView,
-                  let previousImage = snapshot(of: contentView) else { return }
+                  window.occlusionState.contains(.visible),
+                  let contentView = window.contentView else { return }
+            if let previousOverlay, let opacity = previousOverlay.layer?.presentation()?.opacity {
+                previousOverlay.alphaValue = CGFloat(opacity)
+            }
+            guard let previousImage = snapshot(of: contentView) else { return }
 
             // Install the old frame before AppearanceController publishes the
             // new mode, so there is never an uncovered frame during the swap.
             let overlay = PassThroughImageView(frame: contentView.bounds)
+            overlay.wantsLayer = true
             overlay.image = previousImage
             overlay.imageScaling = .scaleAxesIndependently
             overlay.autoresizingMask = [.width, .height]

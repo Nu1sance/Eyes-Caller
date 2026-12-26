@@ -16,6 +16,38 @@ enum AppearanceMode: String, Codable, CaseIterable, Sendable {
     var colorScheme: ColorScheme {
         self == .day ? .light : .dark
     }
+
+    var nightFraction: Double { self == .night ? 1 : 0 }
+}
+
+// Publish the destination and its trajectory together. Recreating a view or
+// coalescing multiple updates must never leave the sky on an older destination.
+struct DaylightTransition: Equatable {
+    static let duration: TimeInterval = 1.35
+    let mode: AppearanceMode
+    let start: TimeInterval
+    private let from: Double
+
+    var end: TimeInterval { start + abs(mode.nightFraction - from) * Self.duration }
+
+    init(still mode: AppearanceMode) {
+        self.mode = mode
+        self.start = 0
+        self.from = mode.nightFraction
+    }
+
+    init(from previous: Self, to mode: AppearanceMode, at time: TimeInterval) {
+        self.mode = mode
+        self.start = time
+        self.from = previous.value(at: time)
+    }
+
+    func value(at time: TimeInterval) -> Double {
+        let target = mode.nightFraction
+        let distance = max(0, time - start) / Self.duration
+        if distance >= abs(target - from) { return target }
+        return from + (target > from ? distance : -distance)
+    }
 }
 
 @MainActor
@@ -34,7 +66,8 @@ final class AppearanceController: ObservableObject {
 
     static let suiteName = "com.eyescaller.preferences"
 
-    @Published private(set) var mode: AppearanceMode
+    @Published private(set) var daylight: DaylightTransition
+    var mode: AppearanceMode { daylight.mode }
     @Published private(set) var automaticEnabled: Bool
     @Published private(set) var dayStartMinutes: Int
     @Published private(set) var nightStartMinutes: Int
@@ -84,9 +117,9 @@ final class AppearanceController: ObservableObject {
         dayStartMinutes = initialPayload.dayStartMinutes
         nightStartMinutes = initialPayload.nightStartMinutes
         overrideExpiresAt = initialPayload.overrideExpiresAt
-        mode = initialPayload.manualMode
+        daylight = DaylightTransition(still: initialPayload.manualMode)
 
-        reconcile(at: now())
+        reconcile(at: now(), animated: false)
         persist()
 
         if startsTicker {
@@ -171,7 +204,7 @@ final class AppearanceController: ObservableObject {
         return candidates.min() ?? date.addingTimeInterval(24 * 60 * 60)
     }
 
-    func reconcile(at date: Date? = nil) {
+    func reconcile(at date: Date? = nil, animated: Bool = true) {
         let now = date ?? nowProvider()
         var payloadChanged = false
 
@@ -210,7 +243,12 @@ final class AppearanceController: ObservableObject {
                 name: .eyesCallerAppearanceWillChange,
                 object: resolved
             )
-            mode = resolved
+            if animated && !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                daylight = DaylightTransition(from: daylight, to: resolved,
+                                              at: ProcessInfo.processInfo.systemUptime)
+            } else {
+                daylight = DaylightTransition(still: resolved)
+            }
         }
         if payloadChanged {
             persist()

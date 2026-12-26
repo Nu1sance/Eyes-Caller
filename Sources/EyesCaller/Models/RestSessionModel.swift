@@ -20,6 +20,7 @@ final class RestSessionModel: ObservableObject {
     @Published private(set) var isReminderPreview = false
 
     private var restEndsAt: Date?
+    private var focusInterval = RestSessionModel.focusDuration
     private var tickerTask: Task<Void, Never>?
     private let statisticsStore: EyeCareStatisticsStore?
 
@@ -44,6 +45,10 @@ final class RestSessionModel: ObservableObject {
 
     var restProgress: Double {
         1 - (Double(restSecondsRemaining) / Self.restDuration)
+    }
+
+    var focusProgress: Double {
+        min(1, max(0, 1 - Double(focusSecondsRemaining) / focusInterval))
     }
 
     var formattedFocusTime: String {
@@ -96,7 +101,8 @@ final class RestSessionModel: ObservableObject {
     }
 
     func snooze(now: Date = .now) {
-        nextReminderAt = now.addingTimeInterval(5 * 60)
+        focusInterval = 5 * 60
+        nextReminderAt = now.addingTimeInterval(focusInterval)
         isReminderPreview = false
         phase = .focus
         updateFocusCountdown(now: now)
@@ -121,7 +127,8 @@ final class RestSessionModel: ObservableObject {
     private func completeRest(at now: Date) {
         restSecondsRemaining = 0
         restEndsAt = nil
-        nextReminderAt = now.addingTimeInterval(Self.focusDuration)
+        focusInterval = Self.focusDuration
+        nextReminderAt = now.addingTimeInterval(focusInterval)
         focusSecondsRemaining = Int(Self.focusDuration)
         statisticsStore?.recordCompletion(at: now)
         phase = .completed

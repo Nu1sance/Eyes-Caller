@@ -3,173 +3,137 @@ import SwiftUI
 
 struct HorizonGardenView: View {
     let phase: SessionPhase
-    let progress: Double
-    let appearance: AppearanceMode
+    let daylight: DaylightTransition
+    let restProgress: Double
+    let windowIsVisible: Bool
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pointer = CGSize.zero
     @State private var lastPointerUpdate: TimeInterval = 0
-    @State private var windowIsVisible = true
+
+    private let size = CGSize(width: 438, height: 454)
+    private var paused: Bool { reduceMotion || !windowIsVisible }
 
     var body: some View {
-        TimelineView(
-            .animation(
-                minimumInterval: 1.0 / 15.0,
-                paused: reduceMotion || !windowIsVisible
-            )
-        ) { timeline in
-            let time = timeline.date.timeIntervalSinceReferenceDate
-            let breeze = reduceMotion ? 0 : sin(time * 0.75)
-            let cloudDriftSlow = reduceMotion ? 0.35 : time.truncatingRemainder(dividingBy: 48) / 48
-            let cloudDriftReverse = reduceMotion ? 0.62 : time.truncatingRemainder(dividingBy: 39) / 39
-
-            GeometryReader { proxy in
-                let size = proxy.size
-
-                ZStack {
-                    LinearGradient(
-                        colors: skyColors,
-                        startPoint: .top,
-                        endPoint: .bottom
-                    )
-                    .animation(themeAnimation, value: appearance)
-
-                    if appearance == .night {
-                        starField(size: size, time: time)
-                            .offset(x: pointer.width * 1.4, y: pointer.height)
-                            .transition(starTransition)
-                    }
-
-                    sun(size: size)
-                        .offset(x: pointer.width * 2.5, y: pointer.height * 2)
-
-                    moon(size: size)
-                        .offset(x: pointer.width * 3, y: pointer.height * 2.4)
-
-                    cloud(scale: 0.82)
-                        .offset(
-                            x: cloudOffset(
-                                progress: cloudDriftSlow,
-                                sceneWidth: size.width,
-                                renderedCloudWidth: 68,
-                                direction: 1
-                            ),
-                            y: -size.height * 0.28
-                        )
-                        .offset(x: pointer.width * 2, y: pointer.height * 1.5)
-                        .opacity(appearance == .night ? 0.3 : 0.72)
-                        .animation(themeAnimation, value: appearance)
-
-                    cloud(scale: 0.58)
-                        .offset(
-                            x: cloudOffset(
-                                progress: cloudDriftReverse,
-                                sceneWidth: size.width,
-                                renderedCloudWidth: 48,
-                                direction: -1
-                            ),
-                            y: -size.height * 0.12
-                        )
-                        .offset(x: pointer.width * 2.8, y: pointer.height * 2)
-                        .opacity(appearance == .night ? 0.22 : 0.46)
-                        .animation(themeAnimation, value: appearance)
-
-                    HillShape(height: 0.46, crest: 0.34)
-                        .fill(farHillColor)
-                        .scaleEffect(1.025)
-                        .offset(
-                            x: pointer.width * 3.5,
-                            y: size.height * 0.29 + pointer.height * 2.5
-                        )
-
-                    HillShape(height: 0.55, crest: 0.67)
-                        .fill(nearHillColor)
-                        .scaleEffect(1.035)
-                        .offset(
-                            x: pointer.width * 5,
-                            y: size.height * 0.42 + pointer.height * 3.5
-                        )
-
-                    Path { path in
-                        path.move(to: CGPoint(x: size.width * 0.09, y: size.height * 0.79))
-                        path.addCurve(
-                            to: CGPoint(x: size.width * 0.92, y: size.height * 0.74),
-                            control1: CGPoint(x: size.width * 0.35, y: size.height * 0.72),
-                            control2: CGPoint(x: size.width * 0.65, y: size.height * 0.8)
-                        )
-                    }
-                    .stroke(sceneLineColor, style: StrokeStyle(lineWidth: 1.5, dash: [3, 7]))
-                    .offset(x: pointer.width * 5.5, y: pointer.height * 4)
-
-                    if appearance == .night {
-                        fireflies(size: size, time: time)
-                            .offset(x: pointer.width * 6.5, y: pointer.height * 5)
-                            .transition(fireflyTransition)
-                    }
-
-                    PlantSprig(breeze: breeze, appearance: appearance)
-                        .frame(width: 54, height: 104)
-                        .offset(
-                            x: -size.width * 0.34 + pointer.width * 8,
-                            y: size.height * 0.3 + pointer.height * 6
-                        )
-
-                    PlantSprig(breeze: -breeze * 0.75, appearance: appearance)
-                        .frame(width: 42, height: 82)
-                        .scaleEffect(x: -1, y: 1)
-                        .offset(
-                            x: size.width * 0.37 + pointer.width * 8,
-                            y: size.height * 0.34 + pointer.height * 6
-                        )
-
-                    LookoutFriend(
-                        isCelebrating: phase == .completed,
-                        breeze: breeze,
-                        appearance: appearance
-                    )
-                        .frame(width: 116, height: 116)
-                        .offset(
-                            x: 18 + pointer.width * 10,
-                            y: size.height * 0.27 + pointer.height * 7
-                        )
-
-                    if phase == .resting {
-                        gazeLine(size: size)
-                            .offset(x: pointer.width * 6, y: pointer.height * 4)
-                            .transition(.opacity)
-                    }
-
-                    RoundedRectangle(cornerRadius: 38, style: .continuous)
-                        .stroke(GardenTheme.border, lineWidth: 1.5)
-                        .padding(1)
-                }
-                .clipShape(RoundedRectangle(cornerRadius: 38, style: .continuous))
-                .rotation3DEffect(
-                    .degrees(reduceMotion ? 0 : Double(-pointer.height * 1.35)),
-                    axis: (x: 1, y: 0, z: 0),
-                    perspective: 0.35
-                )
-                .rotation3DEffect(
-                    .degrees(reduceMotion ? 0 : Double(pointer.width * 1.65)),
-                    axis: (x: 0, y: 1, z: 0),
-                    perspective: 0.35
-                )
-                .scaleEffect(reduceMotion ? 1 : 1 + parallaxMagnitude * 0.028)
-                .contentShape(RoundedRectangle(cornerRadius: 38, style: .continuous))
-                .onContinuousHover { hoverPhase in
-                    updatePointer(for: hoverPhase, in: size)
-                }
-            }
+        // Keep the character, shadows and ambient motion on the low-power clock.
+        TimelineView(.animation(minimumInterval: 1.0 / 15, paused: paused)) { _ in
+            let now = ProcessInfo.processInfo.systemUptime
+            let light = paused ? daylight.mode.nightFraction : daylight.value(at: now)
+            scene(night: light, time: reduceMotion ? 0 : now)
         }
-        .shadow(color: GardenTheme.shadow, radius: 28, y: 14)
-        .background(WindowOcclusionReader(isVisible: $windowIsVisible))
-        .onChange(of: reduceMotion) { shouldReduceMotion in
-            if shouldReduceMotion {
+        .frame(width: size.width, height: size.height)
+        .rotation3DEffect(.degrees(-pointer.height), axis: (x: 1, y: 0, z: 0), perspective: 0.3)
+        .rotation3DEffect(.degrees(pointer.width * 1.3), axis: (x: 0, y: 1, z: 0), perspective: 0.3)
+        .contentShape(Rectangle())
+        .onContinuousHover { updatePointer(for: $0, in: size) }
+        .onChange(of: paused) { paused in
+            if paused {
                 pointer = .zero
+                lastPointerUpdate = 0
             }
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("一只举着望远镜、眺望远山的小伙伴")
+        .accessibilityLabel(phase == .resting ? "坐在窗台上举起望远镜看远山的孩子" : "坐在拱窗旁的孩子和远处的梯田")
+    }
+
+    // The opening overlaps the inside edge of the painted frame. The sill, pot
+    // and seated figure share one plane, so they stay in contact during hover.
+    private func scene(night: Double, time: TimeInterval) -> some View {
+        ZStack {
+            WindowProjection(night: night)
+
+            ZStack {
+                WindowSky(time: time, pointer: pointer, phase: phase)
+                terraces(night: night, time: time)
+                    .offset(x: pointer.width * 5, y: pointer.height * 3)
+                if phase == .resting && !reduceMotion {
+                    // The line starts at the lenses and follows the distant ridge.
+                    Path { path in
+                        path.move(to: CGPoint(x: 190, y: 233))
+                        path.addLine(to: CGPoint(x: 296 + pointer.width * 5, y: 198 + pointer.height * 3))
+                    }
+                    .trim(from: 0, to: max(0.12, restProgress))
+                    .stroke(Color(hex: 0xF8FAD1, alpha: 0.75),
+                            style: StrokeStyle(lineWidth: 1.6, lineCap: .round, dash: [1, 6]))
+                    .animation(.linear(duration: 0.85), value: restProgress)
+                }
+            }
+            .frame(width: 348, height: 368)
+            .clipShape(WindowArch())
+            .position(x: 217, y: 192)
+
+            GardenArt.oak
+                .frame(width: 524, height: 450)
+                .blur(radius: 0.4)
+                .colorMultiply(tint(night, red: 0.41, green: 0.52, blue: 0.66))
+                .shadow(color: Color(hex: 0x39230F, alpha: 0.26), radius: 4, x: -2, y: 4)
+                .position(x: 219, y: 212)
+
+            contactShadow(width: 41, x: 49)
+            GardenArt.sprout
+                .frame(width: 74, height: 111)
+                .colorMultiply(tint(night, red: 0.54, green: 0.7, blue: 0.83))
+                .rotationEffect(.degrees(phase == .resting ? 0 : sin(time * 0.85) * 1.2),
+                                anchor: UnitPoint(x: 0.5, y: 0.79))
+                .position(x: 51, y: 345)
+
+            contactShadow(width: 125, x: 154)
+            WindowCompanion(phase: phase, pose: CompanionPose(phase: phase, time: time, moving: !paused))
+                .frame(width: 184, height: 276)
+                .id(phase)
+                .transition(.opacity)
+                .animation(reduceMotion ? nil : .easeInOut(duration: 0.2), value: phase)
+                .colorMultiply(tint(night, red: 0.74, green: 0.83, blue: 0.95))
+                .shadow(color: Color(hex: 0x392B21, alpha: 0.26), radius: 5, x: -4, y: 7)
+                .position(x: 172, y: 314)
+        }
+        .frame(width: size.width, height: size.height)
+    }
+
+    private func contactShadow(width: CGFloat, x: CGFloat) -> some View {
+        Ellipse()
+            .fill(Color(hex: 0x4B270F, alpha: 0.52))
+            .frame(width: width, height: 6)
+            .blur(radius: 2.5)
+            .position(x: x, y: 378)
+    }
+
+    private func terraces(night: Double, time: TimeInterval) -> some View {
+        GardenArt.terraces
+            .background {
+                // A hazy ridge moves more slowly than the foreground fields.
+                Path { path in
+                    path.move(to: CGPoint(x: 0, y: 70))
+                    path.addCurve(to: CGPoint(x: 210, y: 39),
+                                  control1: CGPoint(x: 103, y: 61),
+                                  control2: CGPoint(x: 134, y: 22))
+                    path.addCurve(to: CGPoint(x: 278, y: 30),
+                                  control1: CGPoint(x: 237, y: 46),
+                                  control2: CGPoint(x: 255, y: 32))
+                    path.addCurve(to: CGPoint(x: 376, y: 48),
+                                  control1: CGPoint(x: 305, y: 28),
+                                  control2: CGPoint(x: 336, y: 51))
+                    path.addLine(to: CGPoint(x: 376, y: 90))
+                    path.addLine(to: CGPoint(x: 0, y: 90))
+                    path.closeSubpath()
+                }
+                .fill(LinearGradient(colors: [Color(hex: 0xC1E1E5), Color(hex: 0xECF4DF)],
+                                     startPoint: .top, endPoint: .bottom))
+                .offset(x: -pointer.width * 2, y: -pointer.height)
+            }
+            .colorMultiply(tint(night, red: 0.21, green: 0.43, blue: 0.57))
+            .overlay {
+                if night > 0.65 {
+                    EveningLights(time: time)
+                        .opacity((night - 0.65) / 0.35)
+                }
+            }
+            .frame(width: 366, height: 244)
+            .position(x: 174, y: 254)
+    }
+
+    private func tint(_ night: Double, red: Double, green: Double, blue: Double) -> Color {
+        Color(red: 1 - (1 - red) * night, green: 1 - (1 - green) * night, blue: 1 - (1 - blue) * night)
     }
 
     private func updatePointer(for hoverPhase: HoverPhase, in size: CGSize) {
@@ -197,295 +161,127 @@ struct HorizonGardenView: View {
             }
         }
     }
-
-    private var parallaxMagnitude: CGFloat {
-        min(max(abs(pointer.width), abs(pointer.height)), 1)
-    }
-
-    private func cloudOffset(
-        progress: Double,
-        sceneWidth: CGFloat,
-        renderedCloudWidth: CGFloat,
-        direction: CGFloat
-    ) -> CGFloat {
-        let hiddenEdge = sceneWidth / 2 + renderedCloudWidth / 2 + 16
-        let leftToRight = -hiddenEdge + CGFloat(progress) * hiddenEdge * 2
-        return leftToRight * direction
-    }
-
-    private var themeAnimation: Animation? {
-        reduceMotion ? nil : .easeInOut(duration: 1.25)
-    }
-
-    private var starTransition: AnyTransition {
-        guard !reduceMotion else { return .identity }
-        return .opacity.animation(
-            appearance == .night
-                ? .easeInOut(duration: 0.9).delay(0.35)
-                : .easeOut(duration: 0.38)
-        )
-    }
-
-    private var fireflyTransition: AnyTransition {
-        guard !reduceMotion else { return .identity }
-        return .opacity.animation(
-            appearance == .night
-                ? .easeInOut(duration: 0.8).delay(0.62)
-                : .easeOut(duration: 0.3)
-        )
-    }
-
-    private var skyColors: [Color] {
-        if appearance == .night {
-            switch phase {
-            case .completed:
-                return [Color(hex: 0x17333E), Color(hex: 0x21463D)]
-            case .resting:
-                return [Color(hex: 0x102936), Color(hex: 0x193B34)]
-            case .focus, .ready:
-                return [Color(hex: 0x102631), Color(hex: 0x19362F)]
-            }
-        }
-        if phase == .completed {
-            return [Color(hex: 0xBEE2E5), Color(hex: 0xE8F4D5)]
-        }
-        return [Color(hex: 0xDCEEEF), Color(hex: 0xEAF3DF)]
-    }
-
-    private var farHillColor: Color {
-        appearance == .night ? Color(hex: 0x31594F) : Color(hex: 0xB6D9B7)
-    }
-
-    private var nearHillColor: Color {
-        appearance == .night ? Color(hex: 0x24473E) : Color(hex: 0x83B691)
-    }
-
-    private var sceneLineColor: Color {
-        appearance == .night ? Color(hex: 0xA9D6C7).opacity(0.2) : Color.white.opacity(0.32)
-    }
-
-    private func sun(size: CGSize) -> some View {
-        let completionLift = phase == .completed ? 0.0 : (1 - progress) * 18
-        let nightOffset = appearance == .night ? size.height * 0.7 : 0
-
-        return Circle()
-            .fill(GardenTheme.sunlight)
-            .frame(width: phase == .completed ? 74 : 58, height: phase == .completed ? 74 : 58)
-            .overlay(Circle().stroke(GardenTheme.border, lineWidth: 7))
-            .shadow(color: GardenTheme.sunlight.opacity(0.48), radius: phase == .completed ? 28 : 14)
-            .scaleEffect(appearance == .night ? 0.72 : 1)
-            .opacity(appearance == .night ? 0 : 1)
-            .offset(
-                x: size.width * (appearance == .night ? 0.33 : 0.25),
-                y: -size.height * 0.24 + completionLift + nightOffset
-            )
-            .animation(themeAnimation, value: appearance)
-            .animation(
-                reduceMotion ? nil : .spring(response: 0.9, dampingFraction: 0.72),
-                value: phase
-            )
-    }
-
-    private func moon(size: CGSize) -> some View {
-        Image(systemName: "moon.fill")
-            .font(.system(size: phase == .completed ? 68 : 58, weight: .medium))
-            .foregroundStyle(Color(hex: 0xE7E4B7))
-            .shadow(color: Color(hex: 0xC5E5DF).opacity(0.58), radius: phase == .completed ? 28 : 18)
-            .scaleEffect(appearance == .night ? 1 : 0.72)
-            .opacity(appearance == .night ? 1 : 0)
-            .offset(
-                x: -size.width * (appearance == .night ? 0.23 : 0.31),
-                y: appearance == .night ? -size.height * 0.23 : size.height * 0.5
-            )
-            .animation(
-                reduceMotion ? nil : .easeInOut(duration: 1.35).delay(appearance == .night ? 0.14 : 0),
-                value: appearance
-            )
-    }
-
-    private func starField(size: CGSize, time: TimeInterval) -> some View {
-        let stars: [(CGFloat, CGFloat, CGFloat, Double)] = [
-            (0.13, 0.16, 3.0, 0.2), (0.29, 0.09, 2.0, 1.4),
-            (0.47, 0.2, 2.5, 2.1), (0.68, 0.1, 2.0, 0.8),
-            (0.83, 0.22, 3.0, 2.8), (0.2, 0.34, 1.8, 3.2),
-            (0.58, 0.32, 2.2, 1.1), (0.76, 0.4, 1.7, 2.4)
-        ]
-
-        return ZStack {
-            ForEach(Array(stars.enumerated()), id: \.offset) { _, star in
-                Circle()
-                    .fill(Color(hex: 0xD7EEE7))
-                    .frame(width: star.2, height: star.2)
-                    .opacity(reduceMotion ? 0.7 : 0.5 + sin(time * 1.15 + star.3) * 0.22)
-                    .position(x: size.width * star.0, y: size.height * star.1)
-            }
-        }
-    }
-
-    private func fireflies(size: CGSize, time: TimeInterval) -> some View {
-        let lights: [(CGFloat, CGFloat, Double)] = [
-            (0.16, 0.68, 0.4), (0.31, 0.76, 1.9), (0.62, 0.7, 2.7),
-            (0.76, 0.79, 1.2), (0.87, 0.64, 3.4)
-        ]
-
-        return ZStack {
-            ForEach(Array(lights.enumerated()), id: \.offset) { _, light in
-                Circle()
-                    .fill(Color(hex: 0xF1D77C))
-                    .frame(width: 4, height: 4)
-                    .shadow(color: Color(hex: 0xF1D77C).opacity(0.8), radius: 5)
-                    .opacity(reduceMotion ? 0.72 : 0.48 + sin(time * 1.5 + light.2) * 0.32)
-                    .position(x: size.width * light.0, y: size.height * light.1)
-            }
-        }
-    }
-
-    private func cloud(scale: CGFloat) -> some View {
-        HStack(spacing: -10) {
-            Circle().frame(width: 30, height: 30)
-            Circle().frame(width: 45, height: 45)
-            Circle().frame(width: 28, height: 28)
-        }
-        .foregroundStyle(
-            appearance == .night
-                ? Color(hex: 0xB7D4D0).opacity(0.66)
-                : Color.white.opacity(0.76)
-        )
-        .scaleEffect(scale)
-    }
-
-    private func gazeLine(size: CGSize) -> some View {
-        Path { path in
-            path.move(to: CGPoint(x: size.width * 0.57, y: size.height * 0.61))
-            path.addLine(to: CGPoint(x: size.width * 0.86, y: size.height * 0.39))
-        }
-        .trim(from: 0, to: max(0.12, progress))
-        .stroke(
-            appearance == .night ? Color(hex: 0xC8E8DF).opacity(0.58) : Color.white.opacity(0.72),
-            style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [2, 7])
-        )
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.7), value: progress)
-    }
 }
 
-private struct HillShape: Shape {
-    let height: CGFloat
-    let crest: CGFloat
-
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: 0, y: rect.height))
-        path.addLine(to: CGPoint(x: 0, y: rect.height * height))
-        path.addCurve(
-            to: CGPoint(x: rect.width, y: rect.height * (height + 0.08)),
-            control1: CGPoint(x: rect.width * crest, y: rect.height * (height - 0.24)),
-            control2: CGPoint(x: rect.width * (crest + 0.1), y: rect.height * (height + 0.24))
-        )
-        path.addLine(to: CGPoint(x: rect.width, y: rect.height))
-        path.closeSubpath()
-        return path
-    }
-}
-
-private struct PlantSprig: View {
-    let breeze: Double
-    let appearance: AppearanceMode
+// Draw the broad shadows *behind* the opening. Only the short contact
+// shadow on the oak itself should reach the landscape inside the arch.
+private struct WindowProjection: View {
+    let night: Double
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            Capsule()
-                .fill(GardenTheme.fern.opacity(0.72))
-                .frame(width: 3, height: 82)
+        let daylight = 1 - night
+        let shade = Color(red: 0.36 * daylight, green: 0.25 * daylight + 0.035 * night,
+                          blue: 0.11 * daylight + 0.045 * night)
+        let light = GardenTheme.Palette(night: night).windowLight
 
-            ForEach(0..<4, id: \.self) { index in
-                Capsule(style: .continuous)
-                    .fill(leafColor(at: index))
-                    .frame(width: 25, height: 12)
-                    .rotationEffect(.degrees(index.isMultiple(of: 2) ? -27 : 27))
-                    .offset(
-                        x: index.isMultiple(of: 2) ? -11 : 11,
-                        y: CGFloat(-14 - index * 18)
-                    )
-            }
-        }
-        .rotationEffect(.degrees(breeze * 2.2), anchor: .bottom)
-    }
-
-    private func leafColor(at index: Int) -> Color {
-        if appearance == .night {
-            return index.isMultiple(of: 2) ? Color(hex: 0x789B72) : Color(hex: 0x5F896A)
-        }
-        return index.isMultiple(of: 2) ? Color(hex: 0xD8E9B6) : Color(hex: 0xBBD69E)
-    }
-}
-
-private struct LookoutFriend: View {
-    let isCelebrating: Bool
-    let breeze: Double
-    let appearance: AppearanceMode
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
         ZStack {
-            Ellipse()
-                .fill(GardenTheme.fern.opacity(0.12))
-                .frame(width: 92, height: 18)
-                .offset(y: 48)
+            // Light from the upper right projects the left curve onto the wall.
+            WindowArch()
+                .fill(shade.opacity(0.21 + night * 0.28))
+                .frame(width: 369, height: 360)
+                .blur(radius: 15)
+                .position(x: 197 + night * 9, y: 203)
 
-            Circle()
-                .fill(appearance == .night ? Color(hex: 0xD9D8BD) : Color(hex: 0xF7F1D8))
-                .frame(width: 78, height: 78)
-                .overlay(
-                    Circle()
-                        .fill(appearance == .night ? Color(hex: 0xBDA878) : Color(hex: 0xE8CFA1))
-                        .frame(width: 27, height: 24)
-                        .offset(x: -24, y: -24)
-                )
-                .offset(y: 8)
-
-            Circle()
-                .fill(appearance == .night ? Color(hex: 0x17312B) : GardenTheme.ink)
-                .frame(width: 6, height: isCelebrating ? 3 : 7)
-                .offset(x: 19, y: -1)
-
-            HStack(spacing: 0) {
-                Capsule()
-                    .fill(GardenTheme.fern)
-                    .frame(width: 34, height: 12)
-                Circle()
-                    .fill(GardenTheme.skyDeep)
-                    .frame(width: 18, height: 18)
-                Rectangle()
-                    .fill(GardenTheme.sunlight)
-                    .frame(width: 12, height: 8)
+            Path { path in
+                path.move(to: CGPoint(x: 103, y: 51))
+                path.addQuadCurve(to: CGPoint(x: -10, y: 160), control: CGPoint(x: 18, y: 111))
+                path.addLine(to: CGPoint(x: -10, y: 364))
+                path.addLine(to: CGPoint(x: 100, y: 236))
+                path.closeSubpath()
             }
-            .rotationEffect(.degrees(-18 + breeze * 0.7))
-            .offset(x: 39, y: -13)
+            .fill(LinearGradient(colors: [light.opacity(0), light, light.opacity(0.24)],
+                                 startPoint: .leading, endPoint: .trailing))
+            .blur(radius: 3)
+            .opacity(0.94 - 0.77 * night)
 
-            Capsule()
-                .fill(appearance == .night ? Color(hex: 0xBDA878) : Color(hex: 0xE8CFA1))
-                .frame(width: 18, height: 7)
-                .rotationEffect(.degrees(-24))
-                .offset(x: 23, y: 18)
+            // A soft leaf silhouette crosses the sunlit strip beside the arch.
+            GardenArt.sprout
+                .renderingMode(.template)
+                .foregroundStyle(shade)
+                .frame(width: 151, height: 226)
+                .mask(alignment: .top) { Rectangle().frame(height: 112) }
+                .rotationEffect(.degrees(32))
+                .blur(radius: 3.5)
+                .opacity(0.17 * daylight)
+                .position(x: 9, y: 244)
 
-            if isCelebrating {
-                Image(systemName: "sparkles")
-                    .font(.system(size: 22, weight: .medium))
-                    .foregroundStyle(GardenTheme.sunlight)
-                    .offset(x: -40, y: -35)
-                    .transition(.scale.combined(with: .opacity))
+            // The sill blocks a longer diagonal band. Leave a break between
+            // the shadows for a shaft of warm light beside the dangling feet.
+            Path { path in
+                path.addLines([CGPoint(x: 5, y: 389), CGPoint(x: 430, y: 389),
+                               CGPoint(x: 346, y: 500), CGPoint(x: -48, y: 500)])
+                path.closeSubpath()
             }
+            .fill(LinearGradient(colors: [shade.opacity(0.33 + 0.15 * night), .clear],
+                                 startPoint: UnitPoint(x: 0.5, y: 0.86),
+                                 endPoint: UnitPoint(x: 0.5, y: 1.07)))
+            .blur(radius: 11)
+
+            Path { path in
+                path.addLines([CGPoint(x: 270, y: 417), CGPoint(x: 336, y: 417),
+                               CGPoint(x: 255, y: 520), CGPoint(x: 186, y: 520)])
+                path.closeSubpath()
+            }
+            .fill(light)
+            .blur(radius: 3)
+            .opacity(0.87 - 0.73 * night)
+
+            RoundedRectangle(cornerRadius: 5)
+                .fill(shade.opacity(0.25 + night * 0.16))
+                .frame(width: 416, height: 14)
+                .blur(radius: 6)
+                .position(x: 211, y: 396)
         }
-        .rotationEffect(.degrees(breeze * 0.5), anchor: .bottom)
-        .animation(
-            reduceMotion ? nil : .spring(response: 0.7, dampingFraction: 0.65),
-            value: isCelebrating
-        )
+        .frame(width: 438, height: 454)
+        .allowsHitTesting(false)
     }
 }
 
-private struct WindowOcclusionReader: NSViewRepresentable {
+private struct WindowArch: Shape {
+    func path(in rect: CGRect) -> Path {
+        Path { path in
+            path.move(to: CGPoint(x: rect.minX, y: rect.maxY))
+            path.addArc(center: CGPoint(x: rect.midX, y: rect.minY + rect.width / 2),
+                        radius: rect.width / 2, startAngle: .degrees(180), endAngle: .degrees(360),
+                        clockwise: false)
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY))
+            path.closeSubpath()
+        }
+    }
+}
+
+@MainActor
+enum GardenArt {
+    static let cloud = image("Cloud")
+    static let oak = image("Oak")
+    static let terraces = image("Terraces")
+    static let sprout = image("Sprout")
+    private static let focused = image("Focused")
+    private static let ready = image("Ready")
+    private static let lookout = image("Lookout")
+    private static let relaxed = image("Relaxed")
+
+    static func figure(_ phase: SessionPhase) -> Image {
+        switch phase {
+        case .focus: focused
+        case .ready: ready
+        case .resting: lookout
+        case .completed: relaxed
+        }
+    }
+
+    private static func image(_ name: String) -> Image {
+        let bundle = Bundle.main.bundleURL.pathExtension == "app" ? Bundle.main : Bundle.module
+        guard let url = bundle.url(forResource: name, withExtension: "png", subdirectory: "WindowGarden"),
+              let image = NSImage(contentsOf: url) else {
+            assertionFailure("Missing window artwork: \(name)")
+            return Image(systemName: "photo")
+        }
+        return Image(nsImage: image).resizable().interpolation(.high)
+    }
+}
+
+struct WindowOcclusionReader: NSViewRepresentable {
     @Binding var isVisible: Bool
 
     func makeCoordinator() -> Coordinator {

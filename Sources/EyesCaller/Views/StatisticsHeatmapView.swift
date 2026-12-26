@@ -1,303 +1,396 @@
+import AppKit
 import SwiftUI
 
 struct StatisticsHeatmapView: View {
     @ObservedObject var statistics: EyeCareStatisticsStore
     let referenceDate: Date
 
-    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
-    private let calendar: Calendar = {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.locale = Locale(identifier: "zh_CN")
-        calendar.timeZone = .autoupdatingCurrent
-        return calendar
-    }()
-    @ScaledMetric(relativeTo: .caption2) private var cellSize: CGFloat = 22
-    @ScaledMetric(relativeTo: .caption2) private var cellSpacing: CGFloat = 5
-    @ScaledMetric(relativeTo: .caption2) private var labelWidth: CGFloat = 18
-    @ScaledMetric(relativeTo: .caption2) private var monthLabelHeight: CGFloat = 13
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
+    @ScaledMetric(relativeTo: .caption2) private var cell: CGFloat = 26
+    @ScaledMetric(relativeTo: .caption2) private var gap: CGFloat = 6
+    @ScaledMetric(relativeTo: .caption2) private var labelWidth: CGFloat = 21
+    @ScaledMetric(relativeTo: .caption2) private var monthHeight: CGFloat = 18
+    @State private var scrollX: CGFloat = 0
+    @State private var hovered: Date?
+    @State private var selected: Date?
+    @State private var cursor: Date?
+    @State private var keyboard = HistoryKeyboardView.Responder()
+
+    private var pitch: CGFloat { cell + gap }
+    private var palette: GardenTheme.ActivityPalette { .init(scheme: colorScheme) }
+    private var gridHeight: CGFloat { 7 * pitch - gap }
+    private let weekdays = ["一", "二", "三", "四", "五", "六", "日"]
 
     var body: some View {
-        let weeks = makeWeeks(endingAt: referenceDate)
+        let history = ActivityHistory(firstUsedAt: statistics.firstUsedAt, today: referenceDate)
+        let peak = statistics.peakDailyCount
+        ScrollViewReader { proxy in
+            VStack(alignment: .leading, spacing: 8) {
+                GeometryReader { bounds in
+                    let available = bounds.size.width - labelWidth - 10
+                    let columns = max(1, Int((available + gap) / pitch))
+                    let width = CGFloat(columns) * pitch - gap
+                    let lastStart = max(0, history.weekCount - columns)
+                    let offset = min(max(0, scrollX), CGFloat(lastStart) * pitch)
+                    let first = min(lastStart, Int((offset / pitch).rounded()))
+                    let end = min(history.weekCount - 1, first + columns - 1)
+                    let dates = history.range(from: first, through: end)
 
-        VStack(alignment: .leading, spacing: 16) {
-            heatmapHeader
+                    VStack(alignment: .leading, spacing: 10) {
+                        HStack {
+                            dateMenu(history, dates: dates, proxy: proxy)
+                            Spacer(minLength: 4)
+                            navigation(history, first: first, lastStart: lastStart, proxy: proxy)
+                        }
+                        .frame(height: 28)
 
-            if dynamicTypeSize.isAccessibilitySize {
-                ScrollView(.horizontal, showsIndicators: true) {
-                    heatmapGrid(weeks: weeks)
-                        .padding(.bottom, 6)
+                        HStack(alignment: .top, spacing: 10) {
+                            VStack(spacing: gap) {
+                                ForEach(weekdays, id: \.self) { day in
+                                    Text(day).frame(width: labelWidth, height: cell)
+                                }
+                            }
+                            .padding(.top, monthHeight + gap)
+                            .accessibilityHidden(true)
+
+                            VStack(spacing: gap) {
+                                months(history, dates: dates, width: width, offset: offset)
+                                calendarGrid(history, peak: peak, width: width, proxy: proxy)
+                                    .onChange(of: history.weekCount) { count in
+                                        if first + columns >= count - 1 {
+                                            scroll(proxy, to: count - 1, anchor: .trailing)
+                                        }
+                                    }
+                                    .onChange(of: columns) { _ in
+                                        scroll(proxy, to: end, anchor: .trailing)
+                                    }
+                            }
+                            .frame(width: width)
+                        }
+                        .font(.system(.caption2, design: .rounded, weight: .semibold))
+                        .foregroundStyle(GardenTheme.mutedInk)
+                        .frame(maxWidth: .infinity)
+                    }
                 }
-            } else {
-                heatmapGrid(weeks: weeks)
-                    .frame(maxWidth: .infinity, alignment: .center)
+                .frame(height: 38 + monthHeight + gap + gridHeight + 14)
+
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        readout(history).fixedSize()
+                        Spacer(minLength: 12)
+                        ActivityLegend(peak: peak, palette: palette).fixedSize()
+                    }
+                    VStack(alignment: .leading, spacing: 6) {
+                        readout(history)
+                        ActivityLegend(peak: peak, palette: palette)
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .font(.system(.caption, design: .rounded, weight: .medium))
+                .foregroundStyle(GardenTheme.mutedInk)
             }
         }
-        .padding(20)
+        .padding(.horizontal, 20)
+        .padding(.vertical, 14)
         .gardenCard()
     }
 
-    @ViewBuilder
-    private var heatmapHeader: some View {
-        if dynamicTypeSize.isAccessibilitySize {
-            VStack(alignment: .leading, spacing: 9) {
-                heatmapTitle
-                ActivityLegend()
+    private func dateMenu(_ history: ActivityHistory, dates: ClosedRange<Date>, proxy: ScrollViewProxy) -> some View {
+        let sameYear = history.calendar.isDate(dates.lowerBound, equalTo: dates.upperBound, toGranularity: .year)
+        let start = history.label(for: dates.lowerBound)
+        let end = history.label(for: dates.upperBound, year: !sameYear)
+        return Menu {
+            let months = history.monthStarts(in: history.firstDay...history.today)
+            let years = Dictionary(grouping: months) { history.calendar.component(.year, from: $0) }
+            ForEach(years.keys.sorted(by: >), id: \.self) { year in
+                Menu("\(String(year))年") {
+                    ForEach(years[year] ?? [], id: \.self) { month in
+                        Button("\(history.calendar.component(.month, from: month))月") {
+                            selected = month
+                            cursor = nil
+                            scroll(proxy, to: history.week(containing: month), anchor: .leading)
+                        }
+                    }
+                }
             }
-        } else {
-            HStack(alignment: .firstTextBaseline) {
-                heatmapTitle
-                Spacer()
-                ActivityLegend()
-            }
-        }
-    }
-
-    private var heatmapTitle: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text("最近 12 周")
+        } label: {
+            Text(dates.lowerBound == dates.upperBound ? start : "\(start) – \(end)")
                 .font(.system(.subheadline, design: .rounded, weight: .bold))
                 .foregroundStyle(GardenTheme.ink)
-            Text("颜色越深，这一天看向远处的次数越多")
-                .font(.system(.caption, design: .rounded))
-                .foregroundStyle(GardenTheme.mutedInk)
+                .minimumScaleFactor(0.75)
+                .lineLimit(1)
+        }
+        .menuStyle(.borderlessButton)
+        .fixedSize(horizontal: true, vertical: false)
+        .help("跳转到指定月份")
+    }
+
+    private func navigation(_ history: ActivityHistory, first: Int, lastStart: Int, proxy: ScrollViewProxy) -> some View {
+        HStack(spacing: 8) {
+            Button {
+                scroll(proxy, to: max(0, first - 4), anchor: .leading)
+            } label: {
+                Image(systemName: "chevron.left").frame(width: 26, height: 26)
+            }
+            .disabled(first == 0)
+            .accessibilityLabel("往前四周")
+            Button("今天") {
+                selected = nil
+                hovered = nil
+                cursor = nil
+                scroll(proxy, to: history.weekCount - 1, anchor: .trailing)
+            }
+            Button {
+                scroll(proxy, to: min(lastStart, first + 4), anchor: .leading)
+            } label: {
+                Image(systemName: "chevron.right").frame(width: 26, height: 26)
+            }
+            .disabled(first == lastStart)
+            .accessibilityLabel("往后四周")
+        }
+        .font(.system(.caption, design: .rounded, weight: .semibold))
+        .buttonStyle(.plain)
+        .foregroundStyle(GardenTheme.fern)
+    }
+
+    private func scroll(_ proxy: ScrollViewProxy, to week: Int, anchor: UnitPoint?) {
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.24)) {
+            proxy.scrollTo(week, anchor: anchor)
         }
     }
 
-    private func heatmapGrid(weeks: [[HeatmapEntry]]) -> some View {
-        HStack(alignment: .top, spacing: 9) {
-            weekdayLabels
+    private func months(
+        _ history: ActivityHistory, dates: ClosedRange<Date>, width: CGFloat, offset: CGFloat
+    ) -> some View {
+        let starts = history.monthStarts(in: dates)
+        let leading = max(0, width + gap - CGFloat(history.weekCount) * pitch)
+        let labelSpan = pitch
+        let nextX = starts.dropFirst().first.map {
+            leading + CGFloat(history.week(containing: $0)) * pitch - offset
+        } ?? width
+        return ZStack(alignment: .leading) {
+            Color.clear
+            ForEach(starts, id: \.self) { date in
+                let x = leading + CGFloat(history.week(containing: date)) * pitch - offset
+                // On a partial first week, reserve the column for the new month.
+                if starts.count == 1 || date != dates.lowerBound || nextX - max(0, x) >= labelSpan - 1 {
+                    Text("\(history.calendar.component(.month, from: date))月")
+                        .fixedSize()
+                        .frame(width: labelSpan)
+                        .offset(x: min(width - labelSpan, max(0, x - gap / 2)))
+                }
+            }
+        }
+        .frame(width: width, height: monthHeight)
+        .accessibilityHidden(true)
+    }
 
-            VStack(alignment: .leading, spacing: cellSpacing) {
-                monthLabels(for: weeks)
-
-                HStack(alignment: .top, spacing: cellSpacing) {
-                    ForEach(Array(weeks.enumerated()), id: \.offset) { _, week in
-                        VStack(spacing: cellSpacing) {
-                            ForEach(week) { entry in
-                                HeatmapCell(
-                                    entry: entry,
-                                    count: statistics.count(on: entry.date),
-                                    size: cellSize
-                                )
+    private func calendarGrid(
+        _ history: ActivityHistory, peak: Int, width: CGFloat, proxy: ScrollViewProxy
+    ) -> some View {
+        ScrollView(.horizontal, showsIndicators: true) {
+            // Fixed pitches keep LazyHStack's estimated width exact even when
+            // hundreds of weeks are outside the visible region.
+            LazyHStack(alignment: .top, spacing: 0) {
+                ForEach(0..<history.weekCount, id: \.self) { week in
+                    VStack(spacing: gap) {
+                        ForEach(0..<7, id: \.self) { row in
+                            if let date = history.day(week: week, row: row) {
+                                dayCell(date, history: history, peak: peak)
+                            } else {
+                                Color.clear.frame(width: cell, height: cell).accessibilityHidden(true)
                             }
                         }
                     }
+                    .frame(width: pitch, alignment: .leading)
+                    .id(week)
+                }
+            }
+            .padding(.trailing, -gap)
+            .frame(minWidth: width, alignment: .trailing)
+            .background {
+                GeometryReader { geometry in
+                    Color.clear.preference(
+                        key: HistoryOffset.self,
+                        value: -geometry.frame(in: .named("historyViewport")).minX
+                    )
+                }
+            }
+            .padding(.bottom, 14)
+        }
+        .frame(width: width, height: gridHeight + 14)
+        .coordinateSpace(name: "historyViewport")
+        .onPreferenceChange(HistoryOffset.self) { scrollX = $0 }
+        .onAppear { proxy.scrollTo(history.weekCount - 1, anchor: .trailing) }
+        .background {
+            HistoryKeyboardView(responder: keyboard) { command in
+                switch command {
+                case .move(let delta):
+                    let from = cursor ?? selected ?? hovered ?? history.today
+                    guard let date = history.calendar.date(byAdding: .day, value: delta, to: from),
+                          (history.firstDay...history.today).contains(date) else { return }
+                    selected = nil
+                    hovered = nil
+                    cursor = date
+                    scroll(proxy, to: history.week(containing: date), anchor: nil)
+                case .pin:
+                    let date = selected ?? hovered ?? cursor ?? history.today
+                    selected = selected == date ? nil : date
+                case .clear:
+                    selected = nil
+                    cursor = nil
                 }
             }
         }
     }
 
-    private var weekdayLabels: some View {
-        VStack(spacing: cellSpacing) {
-            Color.clear
-                .frame(width: labelWidth, height: monthLabelHeight)
-
-            ForEach(0..<7, id: \.self) { index in
-                Text(weekdayLabel(at: index))
-                    .font(.system(.caption2, design: .rounded, weight: .semibold))
-                    .foregroundStyle(GardenTheme.mutedInk)
-                    .frame(width: labelWidth, height: cellSize)
-            }
-        }
-    }
-
-    private func monthLabels(for weeks: [[HeatmapEntry]]) -> some View {
-        HStack(spacing: cellSpacing) {
-            ForEach(Array(weeks.enumerated()), id: \.offset) { index, week in
-                Text(monthLabel(for: week, at: index, allWeeks: weeks))
-                    .font(.system(.caption2, design: .rounded, weight: .semibold))
-                    .foregroundStyle(GardenTheme.mutedInk)
-                    .frame(width: cellSize, height: monthLabelHeight, alignment: .leading)
-            }
-        }
-    }
-
-    private func makeWeeks(endingAt date: Date) -> [[HeatmapEntry]] {
-        let today = calendar.startOfDay(for: date)
-        let weekday = calendar.component(.weekday, from: today)
-        let daysAfterMonday = (weekday + 5) % 7
-        let currentWeekStart = calendar.date(
-            byAdding: .day,
-            value: -daysAfterMonday,
-            to: today
-        ) ?? today
-        let gridStart = calendar.date(
-            byAdding: .weekOfYear,
-            value: -11,
-            to: currentWeekStart
-        ) ?? currentWeekStart
-
-        return (0..<12).map { weekOffset in
-            (0..<7).compactMap { dayOffset in
-                guard let weekStart = calendar.date(
-                    byAdding: .weekOfYear,
-                    value: weekOffset,
-                    to: gridStart
-                ), let day = calendar.date(
-                    byAdding: .day,
-                    value: dayOffset,
-                    to: weekStart
-                ) else { return nil }
-
-                return HeatmapEntry(
-                    date: day,
-                    isToday: calendar.isDate(day, inSameDayAs: today),
-                    isFuture: day > today
-                )
-            }
-        }
-    }
-
-    private func weekdayLabel(at index: Int) -> String {
-        switch index {
-        case 0: "一"
-        case 2: "三"
-        case 4: "五"
-        case 6: "日"
-        default: ""
-        }
-    }
-
-    private func monthLabel(
-        for week: [HeatmapEntry],
-        at index: Int,
-        allWeeks: [[HeatmapEntry]]
-    ) -> String {
-        guard let date = week.first?.date else { return "" }
-        let month = calendar.component(.month, from: date)
-        if index == 0 {
-            return "\(month)月"
-        }
-
-        guard let previousDate = allWeeks[index - 1].first?.date else { return "" }
-        let previousMonth = calendar.component(.month, from: previousDate)
-        return month == previousMonth ? "" : "\(month)月"
-    }
-}
-
-private struct HeatmapEntry: Identifiable {
-    let date: Date
-    let isToday: Bool
-    let isFuture: Bool
-
-    var id: Date { date }
-}
-
-private struct HeatmapCell: View {
-    let entry: HeatmapEntry
-    let count: Int
-    let size: CGFloat
-
-    @State private var isHovered = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        if entry.isFuture {
-            Color.clear
-                .frame(width: size, height: size)
-                .accessibilityHidden(true)
-        } else {
-            RoundedRectangle(cornerRadius: 6, style: .continuous)
-                .fill(fillColor)
-                .overlay(
-                    RoundedRectangle(cornerRadius: 6, style: .continuous)
-                        .stroke(
-                            entry.isToday ? GardenTheme.ink.opacity(0.78) : GardenTheme.subtleBorder,
-                            lineWidth: entry.isToday ? 1.8 : 1
-                        )
-                )
-                .overlay {
+    private func dayCell(_ date: Date, history: ActivityHistory, peak: Int) -> some View {
+        let count = statistics.count(on: date)
+        let today = date == history.today
+        let highlighted = (selected ?? hovered ?? cursor) == date
+        let shape = RoundedRectangle(cornerRadius: 6, style: .continuous)
+        let label = "\(history.label(for: date))，完成 \(count) 次远眺"
+        let swatch = palette.swatch(count: count, maximum: peak)
+        return shape
+            .fill(swatch.fill)
+            .overlay {
+                if highlighted {
                     Text("\(count)")
-                        .font(.system(size: count >= 100 ? 9 : 11, weight: .bold, design: .rounded))
-                        .foregroundStyle(textColor)
+                        .font(.system(size: cell * 0.45, weight: .bold, design: .rounded))
                         .lineLimit(1)
-                        .minimumScaleFactor(0.7)
-                        .opacity(isHovered ? 1 : 0)
-                        .scaleEffect(isHovered || reduceMotion ? 1 : 0.82)
+                        .minimumScaleFactor(0.6)
+                        .foregroundStyle(swatch.ink)
+                        .padding(3)
                         .allowsHitTesting(false)
                 }
-                .frame(width: size, height: size)
-                .shadow(
-                    color: entry.isToday ? GardenTheme.sunlight.opacity(0.45) : .clear,
-                    radius: 4
-                )
-                .onHover { hovering in
-                    if reduceMotion {
-                        isHovered = hovering
-                    } else {
-                        withAnimation(.easeOut(duration: 0.22)) {
-                            isHovered = hovering
-                        }
-                    }
+            }
+            .overlay {
+                shape.strokeBorder(today || highlighted ? swatch.ink : GardenTheme.subtleBorder,
+                                   lineWidth: today ? 2 : 1)
+            }
+            .frame(width: cell, height: cell)
+            .onHover { inside in
+                if inside { hovered = date }
+                else if hovered == date { hovered = nil }
+            }
+            .onTapGesture {
+                keyboard.window?.makeFirstResponder(keyboard)
+                cursor = nil
+                selected = selected == date ? nil : date
+            }
+            .help(label)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(label)
+            .accessibilityAddTraits(selected == date ? .isSelected : [])
+    }
+
+    private func readout(_ history: ActivityHistory) -> some View {
+        let date = selected ?? hovered ?? cursor ?? history.today
+        let weekday = weekdays[(history.calendar.component(.weekday, from: date) + 5) % 7]
+        return HStack(spacing: 6) {
+            if selected != nil {
+                Button {
+                    selected = nil
+                    cursor = nil
+                } label: {
+                    Image(systemName: "pin.slash")
                 }
-                .help(tooltip)
-                .accessibilityElement(children: .ignore)
-                .accessibilityLabel(tooltip)
+                .buttonStyle(.plain)
+                .accessibilityLabel("取消固定")
+            }
+            Text("\(history.label(for: date)) 周\(weekday) · \(statistics.count(on: date)) 次")
+                .monospacedDigit()
         }
     }
+}
 
-    private var fillColor: Color {
-        switch count {
-        case 0: GardenTheme.activityEmpty
-        case 1: GardenTheme.activityLow
-        case 2: GardenTheme.activityMedium
-        case 3: GardenTheme.activityHigh
-        default: GardenTheme.activityPeak
-        }
+// Keep the native focus ring off the entire scroll view on macOS 13 and later.
+// Only the active day draws an outline. Key events stay local to this responder.
+private struct HistoryKeyboardView: NSViewRepresentable {
+    enum Command { case move(Int), pin, clear }
+
+    let responder: Responder
+    let handle: (Command) -> Void
+
+    func makeNSView(context: Context) -> Responder {
+        responder.focusRingType = .none
+        return responder
     }
 
-    private var textColor: Color {
-        // 当背景是 activityPeak 时：
-        //   白天: activityPeak 是深色 0x3F6955，文字需要浅白色反衬 (0xFFFFFF)
-        //   夜晚: activityPeak 是浅绿亮色 0x94C6A2，文字需要深色反衬 (0x10251E)
-        // 其余档位（0、1、2、3）：
-        //   白天: 背景偏浅色，文字使用深墨色 GardenTheme.ink
-        //   夜晚: 背景为暗青色，文字使用柔和浅青白 GardenTheme.ink
-        if count >= 4 {
-            return Color.adaptive(
-                light: 0xFFFFFF,
-                dark: 0x10251E
-            )
-        } else {
-            return GardenTheme.ink
-        }
+    func updateNSView(_ view: Responder, context: Context) {
+        view.handle = handle
     }
 
-    private var tooltip: String {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .autoupdatingCurrent
-        let components = calendar.dateComponents([.year, .month, .day], from: entry.date)
-        let dateText = "\(components.year ?? 0)年\(components.month ?? 0)月\(components.day ?? 0)日"
-        return "\(dateText)，完成 \(count) 次远眺"
+    static func dismantleNSView(_ view: Responder, coordinator: ()) {
+        view.handle = nil
+    }
+
+    final class Responder: NSView {
+        var handle: ((Command) -> Void)?
+        override var acceptsFirstResponder: Bool { true }
+        override func hitTest(_ point: NSPoint) -> NSView? { nil }
+        override func keyDown(with event: NSEvent) {
+            guard event.modifierFlags.intersection([.command, .control, .option]).isEmpty else {
+                super.keyDown(with: event)
+                return
+            }
+            if event.charactersIgnoringModifiers == "\u{1b}" {
+                cancelOperation(nil)
+                return
+            }
+            switch event.specialKey {
+            case .tab: window?.selectNextKeyView(nil)
+            case .backTab: window?.selectPreviousKeyView(nil)
+            case .leftArrow: handle?(.move(-7))
+            case .rightArrow: handle?(.move(7))
+            case .upArrow: handle?(.move(-1))
+            case .downArrow: handle?(.move(1))
+            case .carriageReturn, .enter: handle?(.pin)
+            default: super.keyDown(with: event)
+            }
+        }
+
+        override func cancelOperation(_ sender: Any?) {
+            handle?(.clear)
+            window?.makeFirstResponder(nil)
+        }
+    }
+}
+
+private struct HistoryOffset: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = nextValue()
     }
 }
 
 private struct ActivityLegend: View {
-    @ScaledMetric(relativeTo: .caption2) private var legendCellSize: CGFloat = 12
+    let peak: Int
+    let palette: GardenTheme.ActivityPalette
 
     var body: some View {
-        HStack(spacing: 5) {
-            Text("少")
-            ForEach(0..<5, id: \.self) { level in
-                RoundedRectangle(cornerRadius: 3, style: .continuous)
-                    .fill(color(for: level))
-                    .frame(width: legendCellSize, height: legendCellSize)
+        HStack(spacing: 6) {
+            RoundedRectangle(cornerRadius: 3)
+                .fill(palette.emptyColor)
+                .frame(width: 12, height: 12)
+            Text("0 次")
+            if peak > 0 {
+                if peak > 1 {
+                    Text("1 次").padding(.leading, 8)
+                    Capsule()
+                        .fill(LinearGradient(colors: [palette.lowColor, palette.peakColor],
+                                             startPoint: .leading, endPoint: .trailing))
+                        .frame(width: 92, height: 9)
+                } else {
+                    RoundedRectangle(cornerRadius: 3)
+                        .fill(palette.peakColor)
+                        .frame(width: 12, height: 12)
+                }
+                Text("\(peak) 次")
             }
-            Text("多")
         }
-        .font(.system(.caption2, design: .rounded, weight: .semibold))
-        .foregroundStyle(GardenTheme.mutedInk)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("活跃程度图例，从少到多")
-    }
-
-    private func color(for level: Int) -> Color {
-        switch level {
-        case 0: GardenTheme.activityEmpty
-        case 1: GardenTheme.activityLow
-        case 2: GardenTheme.activityMedium
-        case 3: GardenTheme.activityHigh
-        default: GardenTheme.activityPeak
-        }
+        .accessibilityLabel("颜色按全部历史计算，单日最高 \(peak) 次")
     }
 }

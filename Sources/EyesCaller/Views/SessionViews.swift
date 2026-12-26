@@ -27,56 +27,90 @@ struct SessionContentView: View {
 }
 
 private struct FocusSessionView: View {
+    @Environment(\.gardenPalette) private var palette
     @ObservedObject var model: RestSessionModel
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text("下一次，看看远处")
-                .font(.system(size: 14, weight: .semibold, design: .rounded))
-                .foregroundStyle(GardenTheme.fern)
+            Spacer()
+            Text("下次远眺还有")
+                .font(.system(size: 23, weight: .bold, design: .rounded))
+                .foregroundStyle(palette.ink)
+                .padding(.leading, 4)
 
             Text(model.formattedFocusTime)
-                .font(.system(size: 64, weight: .medium, design: .rounded))
+                .font(.system(size: 100, weight: .bold, design: .rounded))
                 .monospacedDigit()
-                .foregroundStyle(GardenTheme.ink)
-                .padding(.top, 8)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .foregroundStyle(palette.ink)
+                .padding(.top, 2)
                 .contentTransition(.numericText())
                 .accessibilityLabel("距离下次远眺还有 \(model.formattedFocusTime)")
 
-            Text("先安心做手边的事。到时间，眺眺会轻轻提醒你。")
-                .font(.system(size: 15, weight: .regular, design: .rounded))
-                .foregroundStyle(GardenTheme.mutedInk)
-                .lineSpacing(5)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 14)
+            progressVine
+                .padding(.horizontal, 5)
 
-            HStack(spacing: 12) {
+            HStack(spacing: 22) {
                 Button {
                     model.startRest()
                 } label: {
                     Label("现在远眺", systemImage: "eye")
+                        .frame(minWidth: 132, minHeight: 54)
                 }
-                .buttonStyle(PrimaryGardenButtonStyle())
+                .buttonStyle(PrimaryGardenButtonStyle(height: 54))
 
                 Button {
                     model.showReminderPreview()
                 } label: {
                     Text("预览提醒")
                 }
-                .buttonStyle(SoftGardenButtonStyle())
+                .buttonStyle(.plain)
+                .font(.system(size: 14, weight: .semibold, design: .rounded))
+                .foregroundStyle(palette.fern)
                 .help("预览 20 分钟后出现的提醒界面")
             }
-            .padding(.top, 30)
+            .padding(.top, 40)
 
             Spacer()
 
-            PrincipleNote()
+            Text("看向约 6 米外，放松 20 秒")
+                .font(.system(size: 14, weight: .medium, design: .rounded))
+                .foregroundStyle(palette.mutedInk)
+                .padding(.bottom, 18)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+    }
+
+    private var progressVine: some View {
+        let progress = model.focusProgress
+        return GeometryReader { geometry in
+            let x = 9 + (geometry.size.width - 18) * progress
+            ZStack(alignment: .bottomLeading) {
+                Capsule().fill(palette.stem).frame(height: 7)
+                Capsule().fill(palette.sprout).frame(width: x, height: 7)
+                Path { path in
+                    path.move(to: CGPoint(x: x, y: 21))
+                    path.addQuadCurve(to: CGPoint(x: x + 1, y: 9), control: CGPoint(x: x - 2, y: 14))
+                }
+                .stroke(palette.sprout, lineWidth: 1.6)
+                ForEach([-1.0, 1.0], id: \.self) { side in
+                    Ellipse().fill(palette.sprout)
+                        .frame(width: 12, height: 6)
+                        .rotationEffect(.degrees(-side * 32))
+                        .position(x: x + side * 5, y: 8 - side * 2)
+                }
+            }
+            .animation(reduceMotion ? nil : .linear(duration: 0.9), value: progress)
+        }
+        .frame(height: 24)
+        .accessibilityHidden(true)
     }
 }
 
 private struct RestReadyView: View {
+    @Environment(\.gardenPalette) private var palette
     @ObservedObject var model: RestSessionModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var breathe = false
@@ -85,22 +119,22 @@ private struct RestReadyView: View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack {
                 Circle()
-                    .fill(GardenTheme.sunlight.opacity(0.24))
+                    .fill(palette.sunlight.opacity(0.24))
                     .frame(width: 60, height: 60)
                     .scaleEffect(breathe ? 1.13 : 0.94)
                 Image(systemName: "sun.horizon.fill")
                     .font(.system(size: 25, weight: .medium))
-                    .foregroundStyle(GardenTheme.fern)
+                    .foregroundStyle(palette.fern)
             }
             .padding(.bottom, 22)
 
             Text("该看看远处了")
                 .font(.system(size: 38, weight: .semibold, design: .rounded))
-                .foregroundStyle(GardenTheme.ink)
+                .foregroundStyle(palette.ink)
 
             Text("找一个约 6 米外的目标，让眼睛慢慢放松。只需要 20 秒。")
                 .font(.system(size: 15, weight: .regular, design: .rounded))
-                .foregroundStyle(GardenTheme.mutedInk)
+                .foregroundStyle(palette.mutedInk)
                 .lineSpacing(5)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 14)
@@ -123,7 +157,7 @@ private struct RestReadyView: View {
                 }
                 .buttonStyle(.plain)
                 .font(.system(size: 13, weight: .semibold, design: .rounded))
-                .foregroundStyle(GardenTheme.mutedInk)
+                .foregroundStyle(palette.mutedInk)
                 .padding(.top, 18)
             } else {
                 Button("5 分钟后再提醒") {
@@ -131,7 +165,7 @@ private struct RestReadyView: View {
                 }
                 .buttonStyle(.plain)
                 .font(.system(size: 13, weight: .semibold, design: .rounded))
-                .foregroundStyle(GardenTheme.mutedInk)
+                .foregroundStyle(palette.mutedInk)
                 .padding(.top, 18)
             }
 
@@ -160,6 +194,7 @@ private struct RestReadyView: View {
 }
 
 private struct RestingView: View {
+    @Environment(\.gardenPalette) private var palette
     @ObservedObject var model: RestSessionModel
 
     var body: some View {
@@ -171,12 +206,12 @@ private struct RestingView: View {
 
             Text("把目光放远一点")
                 .font(.system(size: 28, weight: .semibold, design: .rounded))
-                .foregroundStyle(GardenTheme.ink)
+                .foregroundStyle(palette.ink)
                 .padding(.top, 24)
 
             Text("不用盯着倒计时。望向窗外、远处的树，或房间最远的角落。")
                 .font(.system(size: 15, weight: .regular, design: .rounded))
-                .foregroundStyle(GardenTheme.mutedInk)
+                .foregroundStyle(palette.mutedInk)
                 .lineSpacing(5)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 12)
@@ -188,13 +223,14 @@ private struct RestingView: View {
                 Text("完成后会用颜色告诉你")
             }
             .font(.system(size: 12, weight: .medium, design: .rounded))
-            .foregroundStyle(GardenTheme.mutedInk)
+            .foregroundStyle(palette.mutedInk)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
     }
 }
 
 private struct RestCompletedView: View {
+    @Environment(\.gardenPalette) private var palette
     @ObservedObject var model: RestSessionModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var appeared = false
@@ -203,24 +239,24 @@ private struct RestCompletedView: View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack {
                 Circle()
-                    .fill(GardenTheme.surfaceStrong)
+                    .fill(palette.surfaceStrong)
                     .frame(width: 76, height: 76)
                     .scaleEffect(appeared ? 1 : 0.72)
 
                 Image(systemName: "checkmark")
                     .font(.system(size: 30, weight: .bold, design: .rounded))
-                    .foregroundStyle(GardenTheme.fern)
+                    .foregroundStyle(palette.fern)
                     .scaleEffect(appeared ? 1 : 0.5)
             }
 
             Text("远眺完成")
                 .font(.system(size: 40, weight: .semibold, design: .rounded))
-                .foregroundStyle(GardenTheme.ink)
+                .foregroundStyle(palette.ink)
                 .padding(.top, 24)
 
             Text("这 20 秒，是送给眼睛的一小片晴天。下一轮已经轻轻开始。")
                 .font(.system(size: 15, weight: .regular, design: .rounded))
-                .foregroundStyle(GardenTheme.mutedInk)
+                .foregroundStyle(palette.mutedInk)
                 .lineSpacing(5)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 14)
@@ -239,27 +275,5 @@ private struct RestCompletedView: View {
                 appeared = true
             }
         }
-    }
-}
-
-private struct PrincipleNote: View {
-    var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: "leaf.fill")
-                .font(.system(size: 13))
-                .foregroundStyle(GardenTheme.leaf)
-                .frame(width: 32, height: 32)
-                .background(Circle().fill(GardenTheme.mint.opacity(0.72)))
-
-            VStack(alignment: .leading, spacing: 3) {
-                Text("20 · 20 · 20")
-                    .font(.system(size: 12, weight: .bold, design: .rounded))
-                    .foregroundStyle(GardenTheme.ink)
-                Text("每 20 分钟，远眺约 6 米外 20 秒")
-                    .font(.system(size: 11, weight: .medium, design: .rounded))
-                    .foregroundStyle(GardenTheme.mutedInk)
-            }
-        }
-        .padding(.vertical, 10)
     }
 }

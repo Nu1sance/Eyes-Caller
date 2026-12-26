@@ -13,7 +13,7 @@ struct StatisticsView: View {
                 header
 
                 TimelineView(.periodic(from: .now, by: 60)) { timeline in
-                    VStack(spacing: 16) {
+                    VStack(spacing: 14) {
                         metricCards
 
                         StatisticsHeatmapView(
@@ -22,7 +22,7 @@ struct StatisticsView: View {
                         )
                     }
                 }
-                .padding(.top, 22)
+                .padding(.top, 16)
 
                 HStack(spacing: 7) {
                     Image(systemName: "lock.fill")
@@ -30,9 +30,10 @@ struct StatisticsView: View {
                 }
                 .font(.system(.caption2, design: .rounded, weight: .medium))
                 .foregroundStyle(GardenTheme.mutedInk)
-                .padding(.top, 22)
+                .padding(.top, 14)
             }
-            .padding(28)
+            .padding(.horizontal, 28)
+            .padding(.vertical, 22)
         }
         .frame(width: 710, height: 590)
         .preferredColorScheme(appearance.mode.colorScheme)

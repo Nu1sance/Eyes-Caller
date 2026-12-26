@@ -1,19 +1,20 @@
 import SwiftUI
 
 struct BrandMark: View {
+    @Environment(\.gardenPalette) private var palette
     var body: some View {
         ZStack {
             Circle()
-                .fill(GardenTheme.mint)
+                .fill(palette.brandBackground)
 
             Capsule(style: .continuous)
-                .fill(GardenTheme.fern)
+                .fill(palette.brandLeaf)
                 .frame(width: 18, height: 11)
                 .rotationEffect(.degrees(-28))
                 .offset(x: -3, y: 1)
 
             Circle()
-                .fill(GardenTheme.sunlight)
+                .fill(palette.sunlight)
                 .frame(width: 5, height: 5)
                 .offset(x: 7, y: -7)
         }
@@ -23,6 +24,7 @@ struct BrandMark: View {
 }
 
 struct StatusPill: View {
+    @Environment(\.gardenPalette) private var palette
     let phase: SessionPhase
 
     private var label: String {
@@ -35,7 +37,7 @@ struct StatusPill: View {
     }
 
     private var dotColor: Color {
-        phase == .completed ? GardenTheme.skyDeep : GardenTheme.leaf
+        phase == .completed ? palette.skyDeep : palette.leaf
     }
 
     var body: some View {
@@ -45,28 +47,29 @@ struct StatusPill: View {
                 .frame(width: 7, height: 7)
             Text(label)
                 .font(.system(size: 12, weight: .semibold, design: .rounded))
-                .foregroundStyle(GardenTheme.ink)
+                .foregroundStyle(palette.ink)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
-        .background(Capsule().fill(GardenTheme.surface))
-        .overlay(Capsule().stroke(GardenTheme.border, lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
 }
 
 struct PrimaryGardenButtonStyle: ButtonStyle {
+    @Environment(\.gardenPalette) private var palette
+    var height: CGFloat = 48
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 15, weight: .semibold, design: .rounded))
-            .foregroundStyle(GardenTheme.buttonText)
+            .foregroundStyle(palette.buttonText)
             .padding(.horizontal, 22)
-            .frame(height: 48)
+            .frame(height: height)
             .background(
                 Capsule(style: .continuous)
-                    .fill(GardenTheme.fern)
+                    .fill(palette.buttonFill)
                     .shadow(
-                        color: GardenTheme.fern.opacity(configuration.isPressed ? 0.08 : 0.2),
+                        color: palette.buttonFill.opacity(configuration.isPressed ? 0.08 : 0.2),
                         radius: configuration.isPressed ? 3 : 10,
                         y: configuration.isPressed ? 2 : 6
                     )
@@ -77,16 +80,17 @@ struct PrimaryGardenButtonStyle: ButtonStyle {
 }
 
 struct SoftGardenButtonStyle: ButtonStyle {
+    @Environment(\.gardenPalette) private var palette
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 14, weight: .semibold, design: .rounded))
-            .foregroundStyle(GardenTheme.fern)
+            .foregroundStyle(palette.fern)
             .padding(.horizontal, 18)
             .frame(height: 44)
             .background(
                 Capsule(style: .continuous)
-                    .fill(configuration.isPressed ? GardenTheme.surfaceStrong : GardenTheme.surface)
-                    .overlay(Capsule().stroke(GardenTheme.border, lineWidth: 1))
+                    .fill(configuration.isPressed ? palette.surfaceStrong : palette.surface)
+                    .overlay(Capsule().stroke(palette.border, lineWidth: 1))
             )
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
             .animation(.easeOut(duration: 0.16), value: configuration.isPressed)
@@ -94,30 +98,32 @@ struct SoftGardenButtonStyle: ButtonStyle {
 }
 
 struct IconButtonStyle: ButtonStyle {
+    @Environment(\.gardenPalette) private var palette
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(GardenTheme.ink)
+            .foregroundStyle(palette.ink)
             .frame(width: 36, height: 36)
-            .background(Circle().fill(configuration.isPressed ? GardenTheme.surfaceStrong : GardenTheme.surface))
-            .overlay(Circle().stroke(GardenTheme.border, lineWidth: 1))
+            .background(Circle().fill(configuration.isPressed ? palette.surfaceStrong : palette.surface))
+            .overlay(Circle().stroke(palette.border, lineWidth: 1))
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }
 }
 
 struct CircularProgressRing: View {
+    @Environment(\.gardenPalette) private var palette
     let progress: Double
     let seconds: Int
 
     var body: some View {
         ZStack {
             Circle()
-                .stroke(GardenTheme.progressTrack, lineWidth: 9)
+                .stroke(palette.progressTrack, lineWidth: 9)
 
             Circle()
                 .trim(from: 0, to: min(max(progress, 0), 1))
                 .stroke(
-                    GardenTheme.fern,
+                    palette.fern,
                     style: StrokeStyle(lineWidth: 9, lineCap: .round)
                 )
                 .rotationEffect(.degrees(-90))
@@ -126,11 +132,11 @@ struct CircularProgressRing: View {
                 Text("\(seconds)")
                     .font(.system(size: 58, weight: .medium, design: .rounded))
                     .monospacedDigit()
-                    .foregroundStyle(GardenTheme.ink)
+                    .foregroundStyle(palette.ink)
                     .contentTransition(.numericText())
                 Text("秒")
                     .font(.system(size: 13, weight: .semibold, design: .rounded))
-                    .foregroundStyle(GardenTheme.mutedInk)
+                    .foregroundStyle(palette.mutedInk)
             }
         }
         .frame(width: 154, height: 154)

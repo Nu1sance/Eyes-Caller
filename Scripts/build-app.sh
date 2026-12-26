@@ -24,6 +24,7 @@ mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
 /usr/bin/ditto "$ROOT_DIR/Support/Info.plist" "$CONTENTS_DIR/Info.plist"
 /usr/bin/ditto "$ROOT_DIR/Sources/EyesCaller/Resources/AppIcon.icns" "$RESOURCES_DIR/AppIcon.icns"
 /usr/bin/ditto "$ROOT_DIR/Sources/EyesCaller/Resources/MenuBarIcon.png" "$RESOURCES_DIR/MenuBarIcon.png"
+/usr/bin/ditto "$ROOT_DIR/Sources/EyesCaller/Resources/WindowGarden" "$RESOURCES_DIR/WindowGarden"
 chmod +x "$MACOS_DIR/EyesCaller"
 
 if [[ "$CODE_SIGN_IDENTITY" == "-" ]]; then

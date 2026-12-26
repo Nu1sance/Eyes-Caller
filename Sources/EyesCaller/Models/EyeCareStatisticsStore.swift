@@ -90,6 +90,10 @@ final class EyeCareStatisticsStore: ObservableObject {
         payload.dailyCounts.values.reduce(0, +)
     }
 
+    var peakDailyCount: Int {
+        payload.dailyCounts.values.max() ?? 0
+    }
+
     var companionDays: Int {
         let firstDay = date(fromKey: payload.firstUsedDayKey)
             ?? calendar.startOfDay(for: payload.firstUsedAt)
