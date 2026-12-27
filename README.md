@@ -10,7 +10,7 @@
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-7EAE8A?style=flat-square&logo=apple&logoColor=white)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F4A261?style=flat-square&logo=swift&logoColor=white)
 ![Local First](https://img.shields.io/badge/data-local%20only-8EC8CE?style=flat-square)
-![Release](https://img.shields.io/badge/release-0.1.3-7EAE8A?style=flat-square)
+![Release](https://img.shields.io/badge/release-0.1.4-7EAE8A?style=flat-square)
 
 </div>
 
@@ -32,7 +32,7 @@
 
 ### 温柔，而不是强制
 
-每个工作周期只提醒一次。若暂时不在电脑前，眺眺会停在等待状态，不会累计或轰炸通知。
+每轮专注结束时提醒一次。若一直没有处理，眺眺会等到下次「白天开始」时再提醒一次。
 
 ### 动画应该帮助理解
 
@@ -77,7 +77,7 @@
 ## 安装
 
 > [!IMPORTANT]
-> 正式版下载：[GitHub Releases](https://github.com/Nu1sance/Eyes-Caller/releases/latest)。v0.1.3 提供 Developer ID 签名并经 Apple 公证的 Apple Silicon（arm64）ZIP / DMG，要求 macOS 13+。Intel 安装包尚未提供。
+> 正式版下载：[GitHub Releases](https://github.com/Nu1sance/Eyes-Caller/releases/latest)。v0.1.4 提供 Developer ID 签名并经 Apple 公证的 Apple Silicon（arm64）ZIP / DMG，要求 macOS 13+。Intel 安装包尚未提供。
 
 下载 DMG 后，将眺眺拖入 Applications；也可以解压 ZIP 后安装。首次打开仍可能出现 macOS 的正常下载来源确认。下面的源码构建默认使用 ad-hoc 签名，与正式下载包不同。
 
@@ -146,7 +146,7 @@ swift run EyesCaller
 ### 在后台运行
 
 - 点击左上角红叉：隐藏主窗口和 Dock 图标，但不退出；
-- 点击顶部菜单栏的叶片与小太阳图标：打开眺眺菜单；
+- 点击顶部菜单栏的双筒望远镜图标即可打开眺眺菜单。
 - 选择 **显示眺眺**：恢复主窗口；
 - 选择 **立即远眺**：随时开始一次 20 秒远眺；
 - 选择 **退出眺眺**：真正结束程序。
@@ -162,6 +162,10 @@ swift run EyesCaller
 - **完成提示音**：20 秒结束时播放轻柔声音。
 
 如果通知权限被拒绝或系统通知不可用，眺眺会自动使用小弹窗，避免完全错过提醒。
+
+小弹窗里有一扇木框拱窗。白天，云朵飘过梯田上空。入夜后，月亮和远处的农舍灯火亮起。你可以选择「开始远眺」或「5 分钟后」，也可以点右上角的箭头打开主窗口。
+
+如果昨晚只点了箭头，尚未开始远眺，眺眺会在「白天开始」时按原来的提醒方式再提醒一次。默认时间是 08:00，关闭定时切换昼夜后仍沿用已设时间。手动切换主题不触发提醒，正常计时和预览提醒也不受影响。
 
 ### 昼夜模式
 
@@ -205,7 +209,7 @@ swift run EyesCaller
 <details>
 <summary><strong>用户不在电脑前时，提醒会反复弹出吗？</strong></summary>
 
-不会。每个周期只提醒一次，然后停在等待状态。电脑睡眠期间错过多个周期也不会补发多条通知。
+到时提醒后，眺眺会等待你处理。等待期间每天最多补发一次晨间提醒。如果 Mac 在休眠中错过提醒，唤醒后只提醒一次，即使睡眠跨越了多天。
 
 </details>
 
@@ -238,7 +242,9 @@ swift build -c release
 
 项目结构和不可破坏的行为约束请阅读 [AGENTS.md](AGENTS.md)。
 
-图标源稿位于 `Assets/`，运行时资源位于 `Sources/EyesCaller/Resources/`。
+应用图标原画是 `Assets/AppIconArtwork.png`，菜单栏的单色图标源稿是 `Assets/MenuBarIcon.svg`。替换原稿后，在 macOS 上运行 `swift Scripts/generate-icons.swift`，即可重新生成 README 图标、全套 iconset 和应用使用的 ICNS 与菜单栏 PNG。重新构建 App 后生效。
+
+主页与足迹页左上角共用 `Views/BrandMark.swift` 绘制的双色望远镜，镜身和镜片的颜色随昼夜切换。小弹窗由 `Views/ReminderWindow.swift` 绘制，与主页共用 `Resources/WindowGarden/` 下的木窗、梯田、云朵和盆栽。
 
 ## 当前状态
 

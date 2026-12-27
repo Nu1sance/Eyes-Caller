@@ -128,16 +128,20 @@ struct WindowSky: View {
 }
 
 struct EveningLights: View {
-    let time: TimeInterval
+    // Leave the farmhouse lit without the fireflies in the compact reminder.
+    let time: TimeInterval?
 
     var body: some View {
         Canvas { context, size in
             // Anchors measured in the source illustration of the farmhouse.
             for (x, y) in [(1229, 466), (1247, 466), (1278, 459), (1305, 459), (1327, 460)] {
                 let center = CGPoint(x: size.width * CGFloat(x) / 1536, y: size.height * CGFloat(y) / 1024)
-                let window = CGRect(x: center.x - 0.8, y: center.y - 1.2, width: 1.6, height: 2.4)
+                let scale = size.width / 366
+                let window = CGRect(x: center.x - 0.8 * scale, y: center.y - 1.2 * scale,
+                                    width: 1.6 * scale, height: 2.4 * scale)
                 context.fill(Path(window), with: .color(Color(hex: 0xFFDF87)))
             }
+            guard let time else { return }
             for index in 0..<12 {
                 let x = Double((index * 87 + 16) % 352) + 4 * sin(time + Double(index))
                 let y = 118 + Double((index * 43) % 111) + 6 * cos(0.65 * time + Double(index))

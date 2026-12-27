@@ -1,102 +1,71 @@
 import SwiftUI
 
 struct CompactReminderView: View {
+    static let panelSize = CGSize(width: 390, height: 238)
+
     @ObservedObject var appearance: AppearanceController
     let onStart: () -> Void
     let onSnooze: () -> Void
     let onOpenMainWindow: () -> Void
-
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var isBreathing = false
 
     var body: some View {
-        ZStack {
-            GardenTheme.background(for: .ready)
-
-            Circle()
-                .fill(GardenTheme.sunlight.opacity(0.16))
-                .frame(width: 180, height: 180)
-                .offset(x: 165, y: -108)
+        let palette = GardenTheme.Palette(night: appearance.mode.nightFraction)
+        let shape = RoundedRectangle(cornerRadius: 26, style: .continuous)
+        ZStack(alignment: .leading) {
+            ReminderWindow(night: appearance.mode == .night)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
 
             VStack(alignment: .leading, spacing: 0) {
-                HStack(spacing: 10) {
-                    BrandMark()
-                    Text("眺眺提醒你")
-                        .font(.system(size: 13, weight: .bold, design: .rounded))
-                        .foregroundStyle(GardenTheme.ink)
+                Text("眺眺")
+                    .font(.system(size: 14, weight: .bold, design: .rounded))
+                    .foregroundStyle(palette.fern)
+                    .padding(.bottom, 8)
+                Text(RestReminderCopy.title)
+                    .font(.system(size: 25, weight: .bold, design: .rounded))
+                    .foregroundStyle(palette.ink)
+                Text(RestReminderCopy.message)
+                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .foregroundStyle(palette.mutedInk)
+                    .padding(.top, 8)
 
-                    Spacer()
-
-                    Button(action: onOpenMainWindow) {
-                        Image(systemName: "arrow.up.right")
-                            .font(.system(size: 11, weight: .bold))
-                    }
-                    .buttonStyle(IconButtonStyle())
-                    .help("打开主界面")
-                    .accessibilityLabel("打开眺眺主界面")
-                }
-
-                HStack(alignment: .center, spacing: 16) {
-                    ZStack {
-                        Circle()
-                            .fill(GardenTheme.sunlight.opacity(0.28))
-                            .frame(width: 56, height: 56)
-                            .scaleEffect(isBreathing ? 1.08 : 0.94)
-                        Image(systemName: "sun.horizon.fill")
-                            .font(.system(size: 23, weight: .medium))
-                            .foregroundStyle(GardenTheme.fern)
-                    }
-
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("该看看远处了")
-                            .font(.system(size: 24, weight: .semibold, design: .rounded))
-                            .foregroundStyle(GardenTheme.ink)
-                        Text("望向约 6 米外，给眼睛 20 秒的晴天。")
-                            .font(.system(size: 13, design: .rounded))
-                            .foregroundStyle(GardenTheme.mutedInk)
-                    }
-                }
-                .padding(.top, 20)
-
-                HStack(spacing: 10) {
-                    Button("开始远眺", action: onStart)
-                        .buttonStyle(PrimaryGardenButtonStyle())
+                HStack(spacing: 8) {
+                    Button(RestReminderCopy.start, action: onStart)
+                        .buttonStyle(PrimaryGardenButtonStyle(height: 40, horizontalPadding: 15))
                         .keyboardShortcut(.defaultAction)
-
                     Button("5 分钟后", action: onSnooze)
-                        .buttonStyle(SoftGardenButtonStyle())
+                        .buttonStyle(SoftGardenButtonStyle(height: 40, horizontalPadding: 12))
                 }
-                .padding(.top, 22)
+                .padding(.top, 26)
             }
-            .padding(22)
+            .fixedSize()
+            .padding(.leading, 20)
         }
-        .frame(width: 390, height: 238)
+        .frame(width: Self.panelSize.width, height: Self.panelSize.height)
+        .overlay(alignment: .topTrailing) {
+            Button(action: onOpenMainWindow) {
+                Image(systemName: "arrow.up.right")
+                    .font(.system(size: 15, weight: .bold, design: .rounded))
+                    .foregroundStyle(palette.ink)
+                    .frame(width: 36, height: 36)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help("打开主界面")
+            .accessibilityLabel("打开眺眺主界面")
+            .padding(6)
+        }
+        .clipShape(shape)
+        .overlay(shape.strokeBorder(palette.border, lineWidth: 1).allowsHitTesting(false))
+        .environment(\.gardenPalette, palette)
         .preferredColorScheme(appearance.mode.colorScheme)
-        .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .stroke(GardenTheme.border, lineWidth: 1)
-        )
-        .background(PanelAppearanceAccessor(mode: appearance.mode))
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.9), value: appearance.mode)
-        .onAppear {
-            updateBreathing(for: reduceMotion)
+        .background {
+            PanelAppearanceAccessor(mode: appearance.mode)
+                .frame(width: 0, height: 0)
+                .allowsHitTesting(false)
         }
-        .onChange(of: reduceMotion) { shouldReduceMotion in
-            updateBreathing(for: shouldReduceMotion)
-        }
-    }
-
-    private func updateBreathing(for shouldReduceMotion: Bool) {
-        if shouldReduceMotion {
-            withAnimation(.linear(duration: 0)) {
-                isBreathing = false
-            }
-        } else {
-            withAnimation(.easeInOut(duration: 2.1).repeatForever(autoreverses: true)) {
-                isBreathing = true
-            }
-        }
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.8), value: appearance.mode)
     }
 }
 

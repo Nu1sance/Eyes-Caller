@@ -31,8 +31,8 @@ enum GardenTheme {
         darkAlpha: 0.34
     )
 
-    // Panels and sheets use native adaptive colors. The main window resolves
-    // both endpoints explicitly so changing NSAppearance can't skip the fade.
+    // Sheets use native adaptive colors. The main window and compact reminder
+    // resolve both endpoints so changing NSAppearance can't skip the fade.
     struct Palette: Equatable {
         let night: Double?
 
@@ -74,8 +74,7 @@ enum GardenTheme {
         var windowLight: Color { mix(light: 0xFFFDF4, dark: 0x507886) }
         var sprout: Color { mix(light: 0x89A95E, dark: 0xA4D7AC) }
         var stem: Color { mix(light: 0xD6DEC5, dark: 0x2A4D45) }
-        var brandBackground: Color { mix(light: 0x355A47, dark: 0x203A34) }
-        var brandLeaf: Color { mix(light: 0xACCFA4, dark: 0x8AB79A) }
+        var toolBackground: Color { mix(light: 0xE7EAD9, dark: 0x203A34) }
         var surface: Color {
             mix(light: 0xFFFFFF, dark: 0x1B302D, lightAlpha: 0.56, darkAlpha: 0.88)
         }

@@ -237,7 +237,7 @@ private struct WindowProjection: View {
     }
 }
 
-private struct WindowArch: Shape {
+struct WindowArch: Shape {
     func path(in rect: CGRect) -> Path {
         Path { path in
             path.move(to: CGPoint(x: rect.minX, y: rect.maxY))

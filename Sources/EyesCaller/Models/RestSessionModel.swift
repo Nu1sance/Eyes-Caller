@@ -1,5 +1,5 @@
+import Combine
 import Foundation
-import SwiftUI
 
 enum SessionPhase: Equatable {
     case focus
@@ -19,16 +19,28 @@ final class RestSessionModel: ObservableObject {
     @Published private(set) var focusSecondsRemaining = Int(focusDuration)
     @Published private(set) var isReminderPreview = false
 
+    // A morning reminder is another presentation of the same pending rest.
+    private let reminderRequested = PassthroughSubject<Void, Never>()
+    var reminderRequests: AnyPublisher<Void, Never> { reminderRequested.eraseToAnyPublisher() }
+
     private var restEndsAt: Date?
     private var focusInterval = RestSessionModel.focusDuration
     private var tickerTask: Task<Void, Never>?
     private let statisticsStore: EyeCareStatisticsStore?
+    private let calendar: Calendar
+    private let dayStartMinutes: () -> Int
+    private var nextMorning: (date: Date, minutes: Int, zone: String)?
+    private var lastMorningReminder: Date?
 
     init(
         now: Date = .now,
-        statisticsStore: EyeCareStatisticsStore? = nil
+        statisticsStore: EyeCareStatisticsStore? = nil,
+        calendar: Calendar = .autoupdatingCurrent,
+        dayStartMinutes: @escaping () -> Int = { 8 * 60 }
     ) {
         self.statisticsStore = statisticsStore
+        self.calendar = calendar
+        self.dayStartMinutes = dayStartMinutes
         nextReminderAt = now.addingTimeInterval(Self.focusDuration)
         tickerTask = Task { @MainActor [weak self] in
             while !Task.isCancelled {
@@ -59,17 +71,16 @@ final class RestSessionModel: ObservableObject {
 
     func tick(now: Date = .now) {
         switch phase {
-        case .focus:
-            let remaining = max(0, Int(ceil(nextReminderAt.timeIntervalSince(now))))
-            if focusSecondsRemaining != remaining {
-                focusSecondsRemaining = remaining
-            }
-            if remaining == 0 {
-                phase = .ready
+        case .focus, .completed:
+            updateFocusCountdown(now: now)
+            if focusSecondsRemaining == 0 {
+                requestRest(at: now)
             }
 
         case .ready:
-            break
+            if !isReminderPreview {
+                checkMorningReminder(at: now)
+            }
 
         case .resting:
             guard let restEndsAt else { return }
@@ -79,12 +90,6 @@ final class RestSessionModel: ObservableObject {
             }
             if remaining == 0 {
                 completeRest(at: restEndsAt)
-            }
-
-        case .completed:
-            updateFocusCountdown(now: now)
-            if focusSecondsRemaining == 0 {
-                phase = .ready
             }
         }
     }
@@ -111,17 +116,54 @@ final class RestSessionModel: ObservableObject {
     func returnToFocus(now: Date = .now) {
         isReminderPreview = false
         updateFocusCountdown(now: now)
-        phase = focusSecondsRemaining == 0 ? .ready : .focus
+        if focusSecondsRemaining == 0 {
+            requestRest(at: now)
+        } else {
+            phase = .focus
+        }
     }
 
     func showReminderPreview() {
         isReminderPreview = true
         phase = .ready
+        reminderRequested.send()
     }
 
     func closeReminderPreview(now: Date = .now) {
         guard isReminderPreview else { return }
         returnToFocus(now: now)
+    }
+
+    private func requestRest(at now: Date) {
+        // Start at actual delivery time. A countdown that expired during sleep
+        // already produces its normal reminder on wake.
+        scheduleMorning(after: now)
+        phase = .ready
+        reminderRequested.send()
+    }
+
+    private func scheduleMorning(after now: Date) {
+        let minutes = dayStartMinutes()
+        let time = DateComponents(hour: minutes / 60, minute: minutes % 60, second: 0)
+        let date = calendar.nextDate(after: now, matching: time, matchingPolicy: .nextTime,
+                                     repeatedTimePolicy: .first)
+        nextMorning = date.map { ($0, minutes, calendar.timeZone.identifier) }
+    }
+
+    private func checkMorningReminder(at now: Date) {
+        guard let nextMorning, nextMorning.minutes == dayStartMinutes(),
+              nextMorning.zone == calendar.timeZone.identifier else {
+            // Changing the schedule should never cause an immediate notification.
+            scheduleMorning(after: now)
+            return
+        }
+        guard now >= nextMorning.date else { return }
+
+        // Advance from now so a weekend asleep only produces one reminder.
+        scheduleMorning(after: now)
+        if let lastMorningReminder, calendar.isDate(lastMorningReminder, inSameDayAs: now) { return }
+        lastMorningReminder = now
+        reminderRequested.send()
     }
 
     private func completeRest(at now: Date) {

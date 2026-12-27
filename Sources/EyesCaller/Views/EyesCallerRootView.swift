@@ -43,10 +43,11 @@ struct EyesCallerRootView: View {
             reduceMotion ? nil : .easeInOut(duration: 0.8),
             value: model.phase
         )
+        .onReceive(model.reminderRequests) {
+            presentReminder()
+        }
         .onChange(of: model.phase) { phase in
-            if phase == .ready {
-                presentReminder()
-            } else {
+            if phase != .ready {
                 NotificationManager.shared.clearReminder()
                 ReminderPanelController.shared.dismiss()
             }
@@ -139,9 +140,7 @@ private struct HomeHeader: View {
 
     var body: some View {
         HStack(spacing: 11) {
-            BrandMark()
-                .scaleEffect(1.15)
-                .frame(width: 40, height: 40)
+            BrandMark(size: 42)
 
             VStack(alignment: .leading, spacing: 1) {
                 Text("眺眺")
@@ -160,13 +159,8 @@ private struct HomeHeader: View {
             Button {
                 appearance.toggleManual()
             } label: {
-                let night = palette.night ?? appearance.mode.nightFraction
-                let moon = min(1, max(0, (night - 0.36) / 0.28))
-                ZStack {
-                    Image(systemName: "sun.max").opacity(1 - moon)
-                    Image(systemName: "moon").opacity(moon)
-                }
-                .font(.system(size: 16, weight: .semibold))
+                DayNightSymbol(day: "sun.max", night: "moon")
+                    .font(.system(size: 17, weight: .semibold, design: .rounded))
             }
             .buttonStyle(IconButtonStyle())
             .accessibilityLabel(appearance.mode == .day ? "切换到夜晚模式" : "切换到白天模式")
@@ -176,7 +170,7 @@ private struct HomeHeader: View {
                 activeSheet = .statistics
             } label: {
                 Image(systemName: "circle.grid.3x3.fill")
-                    .font(.system(size: 14, weight: .semibold))
+                    .font(.system(size: 15, weight: .semibold, design: .rounded))
             }
             .buttonStyle(IconButtonStyle())
             .accessibilityLabel("查看远眺足迹")
@@ -185,8 +179,9 @@ private struct HomeHeader: View {
             Button {
                 activeSheet = .settings
             } label: {
-                Image(systemName: "slider.horizontal.3")
-                    .font(.system(size: 13, weight: .semibold))
+                ReminderSliders()
+                    .stroke(style: StrokeStyle(lineWidth: 2, lineCap: .round))
+                    .frame(width: 18, height: 16)
             }
             .buttonStyle(IconButtonStyle())
             .accessibilityLabel("打开提醒设置")
@@ -195,6 +190,22 @@ private struct HomeHeader: View {
         .padding(.horizontal, 38)
         .padding(.top, 20)
         .padding(.bottom, 12)
+    }
+}
+
+private struct ReminderSliders: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        let radius = rect.width / 7
+        for (x, y) in [(rect.midX - radius, rect.height * 0.24),
+                       (rect.midX + radius, rect.height * 0.76)] {
+            path.move(to: CGPoint(x: rect.minX, y: y))
+            path.addLine(to: CGPoint(x: x - radius, y: y))
+            path.addEllipse(in: CGRect(x: x - radius, y: y - radius, width: 2 * radius, height: 2 * radius))
+            path.move(to: CGPoint(x: x + radius, y: y))
+            path.addLine(to: CGPoint(x: rect.maxX, y: y))
+        }
+        return path
     }
 }
 

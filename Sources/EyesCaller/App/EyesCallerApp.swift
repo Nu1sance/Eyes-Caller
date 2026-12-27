@@ -38,7 +38,8 @@ struct EyesCallerApp: App {
         _statistics = StateObject(wrappedValue: statistics)
         _appearance = StateObject(wrappedValue: appearance)
         _model = StateObject(
-            wrappedValue: RestSessionModel(statisticsStore: statistics)
+            wrappedValue: RestSessionModel(statisticsStore: statistics,
+                                           dayStartMinutes: { appearance.dayStartMinutes })
         )
     }
 

@@ -1,10 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
-  <g fill="#000000">
-    <!-- A diagonal capsule built without transforms for reliable template rendering. -->
-    <path d="M8 17.5A6.5 6.5 0 1 0 8 30.5A6.5 6.5 0 1 0 8 17.5Z"/>
-    <path d="M25 8.5A6.5 6.5 0 1 0 25 21.5A6.5 6.5 0 1 0 25 8.5Z"/>
-    <path d="M4.96 18.25L21.96 9.25L28.04 20.75L11.04 29.75Z"/>
-    <!-- A small sun completes the in-app leaf / distant-lens brand mark. -->
-    <circle cx="30" cy="5" r="3"/>
-  </g>
+  <!-- Two open lenses at 18 pt. Keep a solid bridge between the barrels. -->
+  <path fill="#000" fill-rule="evenodd" d="
+    M 18 9
+    C 16.5 9 16 6 12.5 6
+    C 9 6 7.5 7.75 6 10.5
+    L 2 17.5
+    A 9.5 9.5 0 0 0 18 27.75
+    A 9.5 9.5 0 0 0 34 17.5
+    L 30 10.5
+    C 28.5 7.75 27 6 23.5 6
+    C 20 6 19.5 9 18 9 Z
+    M 15.5 21 A 5.5 5.5 0 1 0 4.5 21 A 5.5 5.5 0 1 0 15.5 21 Z
+    M 31.5 21 A 5.5 5.5 0 1 0 20.5 21 A 5.5 5.5 0 1 0 31.5 21 Z"/>
 </svg>

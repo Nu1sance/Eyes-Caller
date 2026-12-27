@@ -1,24 +1,18 @@
 import SwiftUI
 
-struct BrandMark: View {
+struct DayNightSymbol: View {
+    let day: String
+    let night: String
     @Environment(\.gardenPalette) private var palette
+    @Environment(\.colorScheme) private var scheme
+
     var body: some View {
+        let light = palette.night ?? (scheme == .dark ? 1 : 0)
+        let moon = min(1, max(0, (light - 0.36) / 0.28))
         ZStack {
-            Circle()
-                .fill(palette.brandBackground)
-
-            Capsule(style: .continuous)
-                .fill(palette.brandLeaf)
-                .frame(width: 18, height: 11)
-                .rotationEffect(.degrees(-28))
-                .offset(x: -3, y: 1)
-
-            Circle()
-                .fill(palette.sunlight)
-                .frame(width: 5, height: 5)
-                .offset(x: 7, y: -7)
+            Image(systemName: day).opacity(1 - moon)
+            Image(systemName: night).opacity(moon)
         }
-        .frame(width: 34, height: 34)
         .accessibilityHidden(true)
     }
 }
@@ -58,12 +52,13 @@ struct StatusPill: View {
 struct PrimaryGardenButtonStyle: ButtonStyle {
     @Environment(\.gardenPalette) private var palette
     var height: CGFloat = 48
+    var horizontalPadding: CGFloat = 22
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 15, weight: .semibold, design: .rounded))
             .foregroundStyle(palette.buttonText)
-            .padding(.horizontal, 22)
+            .padding(.horizontal, horizontalPadding)
             .frame(height: height)
             .background(
                 Capsule(style: .continuous)
@@ -80,16 +75,19 @@ struct PrimaryGardenButtonStyle: ButtonStyle {
 }
 
 struct SoftGardenButtonStyle: ButtonStyle {
+    var height: CGFloat = 44
+    var horizontalPadding: CGFloat = 18
     @Environment(\.gardenPalette) private var palette
+
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .font(.system(size: 14, weight: .semibold, design: .rounded))
             .foregroundStyle(palette.fern)
-            .padding(.horizontal, 18)
-            .frame(height: 44)
+            .padding(.horizontal, horizontalPadding)
+            .frame(height: height)
             .background(
                 Capsule(style: .continuous)
-                    .fill(configuration.isPressed ? palette.surfaceStrong : palette.surface)
+                    .fill(configuration.isPressed ? palette.surfaceStrong : palette.toolBackground)
                     .overlay(Capsule().stroke(palette.border, lineWidth: 1))
             )
             .scaleEffect(configuration.isPressed ? 0.98 : 1)
@@ -103,8 +101,7 @@ struct IconButtonStyle: ButtonStyle {
         configuration.label
             .foregroundStyle(palette.ink)
             .frame(width: 36, height: 36)
-            .background(Circle().fill(configuration.isPressed ? palette.surfaceStrong : palette.surface))
-            .overlay(Circle().stroke(palette.border, lineWidth: 1))
+            .background(Circle().fill(configuration.isPressed ? palette.surfaceStrong : palette.toolBackground))
             .scaleEffect(configuration.isPressed ? 0.94 : 1)
             .animation(.easeOut(duration: 0.15), value: configuration.isPressed)
     }

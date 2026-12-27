@@ -122,17 +122,17 @@ private struct RestReadyView: View {
                     .fill(palette.sunlight.opacity(0.24))
                     .frame(width: 60, height: 60)
                     .scaleEffect(breathe ? 1.13 : 0.94)
-                Image(systemName: "sun.horizon.fill")
+                DayNightSymbol(day: "sun.horizon.fill", night: "moon.stars.fill")
                     .font(.system(size: 25, weight: .medium))
                     .foregroundStyle(palette.fern)
             }
             .padding(.bottom, 22)
 
-            Text("该看看远处了")
+            Text(RestReminderCopy.title)
                 .font(.system(size: 38, weight: .semibold, design: .rounded))
                 .foregroundStyle(palette.ink)
 
-            Text("找一个约 6 米外的目标，让眼睛慢慢放松。只需要 20 秒。")
+            Text(RestReminderCopy.message)
                 .font(.system(size: 15, weight: .regular, design: .rounded))
                 .foregroundStyle(palette.mutedInk)
                 .lineSpacing(5)
@@ -143,7 +143,7 @@ private struct RestReadyView: View {
                 model.startRest()
             } label: {
                 HStack(spacing: 9) {
-                    Text("开始远眺")
+                    Text(RestReminderCopy.start)
                     Image(systemName: "arrow.right")
                 }
             }
@@ -248,13 +248,20 @@ private struct RestCompletedView: View {
                     .foregroundStyle(palette.fern)
                     .scaleEffect(appeared ? 1 : 0.5)
             }
+            .overlay(alignment: .bottomTrailing) {
+                DayNightSymbol(day: "sun.max.fill", night: "moon.stars.fill")
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundStyle(palette.ink)
+                    .frame(width: 29, height: 29)
+                    .background(palette.sunlight.opacity(0.28), in: Circle())
+            }
 
             Text("远眺完成")
                 .font(.system(size: 40, weight: .semibold, design: .rounded))
                 .foregroundStyle(palette.ink)
                 .padding(.top, 24)
 
-            Text("这 20 秒，是送给眼睛的一小片晴天。下一轮已经轻轻开始。")
+            Text("眼睛休息了 20 秒，下一轮专注已经开始。")
                 .font(.system(size: 15, weight: .regular, design: .rounded))
                 .foregroundStyle(palette.mutedInk)
                 .lineSpacing(5)

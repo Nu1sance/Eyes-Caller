@@ -34,7 +34,7 @@ final class ReminderPanelController {
         )
 
         let panel = ReminderPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 390, height: 238),
+            contentRect: NSRect(origin: .zero, size: CompactReminderView.panelSize),
             styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false

@@ -2,6 +2,12 @@ import AppKit
 import Foundation
 @preconcurrency import UserNotifications
 
+enum RestReminderCopy {
+    static let title = "该看看远处了"
+    static let message = "看向约 6 米外，放松 20 秒。"
+    static let start = "开始远眺"
+}
+
 extension Notification.Name {
     static let eyesCallerStartRest = Notification.Name("EyesCallerStartRest")
 }
@@ -33,7 +39,7 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate, @un
 
         let startAction = UNNotificationAction(
             identifier: Identifier.startRest,
-            title: "开始远眺",
+            title: RestReminderCopy.start,
             options: [.foreground]
         )
         let category = UNNotificationCategory(
@@ -76,8 +82,8 @@ final class NotificationManager: NSObject, UNUserNotificationCenterDelegate, @un
             center.removeDeliveredNotifications(withIdentifiers: [Identifier.reminder])
 
             let content = UNMutableNotificationContent()
-            content.title = "该看看远处了"
-            content.body = "找一个约 6 米外的目标，让眼睛放松 20 秒。"
+            content.title = RestReminderCopy.title
+            content.body = RestReminderCopy.message
             content.sound = .default
             content.categoryIdentifier = Identifier.category
 
