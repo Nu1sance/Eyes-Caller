@@ -77,13 +77,13 @@
 ## 安装
 
 > [!IMPORTANT]
-> 正式版下载：[GitHub Releases](https://github.com/Nu1sance/Eyes-Caller/releases/latest)。v0.1.4 提供 Developer ID 签名并经 Apple 公证的 Apple Silicon（arm64）ZIP / DMG，要求 macOS 13+。Intel 安装包尚未提供。
+> 正式版下载：[GitHub Releases](https://github.com/Nu1sance/Eyes-Caller/releases/latest)。v0.1.4 提供 Developer ID 签名并经 Apple 公证的 Apple Silicon（arm64）ZIP，要求 macOS 13+。Intel 安装包尚未提供。
 
-下载 DMG 后，将眺眺拖入 Applications；也可以解压 ZIP 后安装。首次打开仍可能出现 macOS 的正常下载来源确认。下面的源码构建默认使用 ad-hoc 签名，与正式下载包不同。
+下载 ZIP 并解压，将眺眺拖入 Applications。首次打开仍可能出现 macOS 的正常下载来源确认。下面的源码构建默认使用 ad-hoc 签名，与正式下载包不同。
 
 ### 升级并保留远眺历史
 
-先从菜单栏退出眺眺，或在主窗口按 ⌘Q。打开新版 DMG，把 `EyesCaller.app` 拖到旧版的安装目录，在访达选择“替换”，再打开新版。若过去一直从仓库的 `dist` 目录运行，可以把新版安装到 Applications，并退役旧的开发和发布副本。
+先从菜单栏退出眺眺，或在主窗口按 ⌘Q。解压新版 ZIP，把 `EyesCaller.app` 拖到旧版的安装目录，在访达选择“替换”，再打开新版。若过去一直从仓库的 `dist` 目录运行，可以把新版安装到 Applications，并退役旧的开发和发布副本。
 
 远眺历史和偏好保存在当前 macOS 用户的本地设置里。用同一个 macOS 账户替换 App 即可保留它们，无需导入。当前这一轮倒计时会在新版打开时重新开始。
 
