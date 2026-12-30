@@ -3,7 +3,7 @@ import Foundation
 
 @MainActor
 enum ApplicationIcon {
-    private static let image: NSImage? = {
+    static let image: NSImage? = {
         let iconURL = Bundle.main.url(forResource: "AppIcon", withExtension: "icns")
             ?? Bundle.module.url(forResource: "AppIcon", withExtension: "icns")
         guard let iconURL else { return nil }

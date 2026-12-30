@@ -1,7 +1,7 @@
 #!/usr/bin/env swift
 import AppKit
 
-// Run with Swift on macOS after replacing the full-bleed portrait or menu glyph.
+// Run with Swift on macOS after editing either SVG in Assets.
 let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
 let assets = root.appendingPathComponent("Assets")
 let icons = assets.appendingPathComponent("AppIcon.iconset")
@@ -26,44 +26,27 @@ func png(size: Int, draw: () -> Void) throws -> Data {
     return data
 }
 
-guard let portrait = NSImage(contentsOf: assets.appendingPathComponent("AppIconArtwork.png")),
-      portrait.isValid, portrait.size.width == portrait.size.height,
+guard let appIcon = NSImage(contentsOf: assets.appendingPathComponent("AppIcon.svg")),
+      appIcon.isValid, appIcon.size == NSSize(width: 1024, height: 1024),
       let binoculars = NSImage(contentsOf: assets.appendingPathComponent("MenuBarIcon.svg")),
       binoculars.isValid else {
-    fatalError("Expected a square AppIconArtwork.png and a valid MenuBarIcon.svg in Assets")
+    fatalError("Expected a 1024 × 1024 AppIcon.svg and a valid MenuBarIcon.svg in Assets")
 }
 
-// A single 1024 px master keeps the mask and the soft contact shadow consistent.
-let master = try png(size: 1024) {
-    let tile = NSRect(x: 100, y: 100, width: 824, height: 824)
-    let mask = NSBezierPath(roundedRect: tile, xRadius: 190, yRadius: 190)
-    NSGraphicsContext.saveGraphicsState()
-    let shadow = NSShadow()
-    shadow.shadowOffset = NSSize(width: 0, height: -16)
-    shadow.shadowBlurRadius = 24
-    shadow.shadowColor = NSColor.black.withAlphaComponent(0.24)
-    shadow.set()
-    NSColor.black.setFill()
-    mask.fill()
-    NSGraphicsContext.restoreGraphicsState()
-    mask.addClip()
-    portrait.draw(in: tile)
-    NSColor.white.withAlphaComponent(0.35).setStroke()
-    mask.lineWidth = 5
-    mask.stroke()
-}
-try master.write(to: assets.appendingPathComponent("AppIcon.png"), options: .atomic)
-guard let image = NSImage(data: master) else { fatalError("Invalid icon master") }
+// The SVG already includes the rounded tile and the transparent macOS margins.
 try FileManager.default.createDirectory(at: icons, withIntermediateDirectories: true)
 for points in [16, 32, 128, 256, 512] {
     for scale in 1...2 {
         let pixels = points * scale
         let suffix = scale == 1 ? "" : "@2x"
         let file = icons.appendingPathComponent("icon_\(points)x\(points)\(suffix).png")
-        let data = pixels == 1024 ? master : try png(size: pixels) {
-            image.draw(in: NSRect(x: 0, y: 0, width: pixels, height: pixels))
+        let data = try png(size: pixels) {
+            appIcon.draw(in: NSRect(x: 0, y: 0, width: pixels, height: pixels))
         }
         try data.write(to: file, options: .atomic)
+        if pixels == 1024 {
+            try data.write(to: assets.appendingPathComponent("AppIcon.png"), options: .atomic)
+        }
     }
 }
 

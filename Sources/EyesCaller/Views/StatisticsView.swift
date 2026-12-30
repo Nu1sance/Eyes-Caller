@@ -84,7 +84,6 @@ struct StatisticsView: View {
     private var header: some View {
         HStack(spacing: 13) {
             BrandMark()
-                .environment(\.gardenPalette, GardenTheme.Palette(night: appearance.mode.nightFraction))
 
             VStack(alignment: .leading, spacing: 4) {
                 Text("远眺足迹")

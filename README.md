@@ -10,7 +10,7 @@
 ![macOS 13+](https://img.shields.io/badge/macOS-13%2B-7EAE8A?style=flat-square&logo=apple&logoColor=white)
 ![Swift 6](https://img.shields.io/badge/Swift-6-F4A261?style=flat-square&logo=swift&logoColor=white)
 ![Local First](https://img.shields.io/badge/data-local%20only-8EC8CE?style=flat-square)
-![Release](https://img.shields.io/badge/release-0.1.4-7EAE8A?style=flat-square)
+![Release](https://img.shields.io/badge/release-0.1.5-7EAE8A?style=flat-square)
 
 </div>
 
@@ -77,7 +77,7 @@
 ## 安装
 
 > [!IMPORTANT]
-> 正式版下载：[GitHub Releases](https://github.com/Nu1sance/Eyes-Caller/releases/latest)。v0.1.4 提供 Developer ID 签名并经 Apple 公证的 Apple Silicon（arm64）ZIP，要求 macOS 13+。Intel 安装包尚未提供。
+> 正式版下载：[GitHub Releases](https://github.com/Nu1sance/Eyes-Caller/releases/latest)。v0.1.5 提供 Developer ID 签名并经 Apple 公证的 Apple Silicon（arm64）ZIP，要求 macOS 13+。Intel 安装包尚未提供。
 
 下载 ZIP 并解压，将眺眺拖入 Applications。首次打开仍可能出现 macOS 的正常下载来源确认。下面的源码构建默认使用 ad-hoc 签名，与正式下载包不同。
 
@@ -242,9 +242,9 @@ swift build -c release
 
 项目结构和不可破坏的行为约束请阅读 [AGENTS.md](AGENTS.md)。
 
-应用图标原画是 `Assets/AppIconArtwork.png`，菜单栏的单色图标源稿是 `Assets/MenuBarIcon.svg`。替换原稿后，在 macOS 上运行 `swift Scripts/generate-icons.swift`，即可重新生成 README 图标、全套 iconset 和应用使用的 ICNS 与菜单栏 PNG。重新构建 App 后生效。
+应用图标源稿是 `Assets/AppIcon.svg`，已包含圆角底板和 macOS 图标留白。菜单栏的单色图标源稿是 `Assets/MenuBarIcon.svg`。修改源稿后，在 macOS 上运行 `swift Scripts/generate-icons.swift`，即可重新生成 README 图标、全套 iconset 和应用使用的 ICNS 与菜单栏 PNG。重新构建 App 后生效。
 
-主页与足迹页左上角共用 `Views/BrandMark.swift` 绘制的双色望远镜，镜身和镜片的颜色随昼夜切换。小弹窗由 `Views/ReminderWindow.swift` 绘制，与主页共用 `Resources/WindowGarden/` 下的木窗、梯田、云朵和盆栽。
+主页与足迹页左上角的 `Views/BrandMark.swift` 和 Dock 共用同一份水薄荷望远镜图标，昼夜模式均保留原色。小弹窗由 `Views/ReminderWindow.swift` 绘制，与主页共用 `Resources/WindowGarden/` 下的木窗、梯田、云朵和盆栽。
 
 ## 当前状态
 
